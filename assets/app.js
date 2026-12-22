@@ -1,69 +1,18 @@
-const productsEl = document.querySelector('#products');
-const searchEl = document.querySelector('#search');
-const categoryEl = document.querySelector('#category');
-const USDT_TO_INR = 100;
-let products = [];
-let selectedProduct = null;
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function chooseProduct(id) {
-  selectedProduct = products.find(p => String(p.id) === String(id));
-  if (!selectedProduct) return;
-  document.querySelector('#selectedProduct').textContent = "Selected product: " + selectedProduct.name;
-  document.querySelector('#orderSection').classList.remove('hidden');
-  document.querySelector('#orderQuantity').value = 1;
-  document.querySelector('#orderMessage').textContent = "No payment is collected at this stage.";
-  document.querySelector('#orderSection').scrollIntoView({behavior:'smooth',block:'start'});
-}
-function render() {
-  const q=(searchEl.value||'').toLowerCase(), cat=categoryEl.value;
-  const filtered=products.filter(p=>(p.name||'').toLowerCase().includes(q)&&(!cat||p.category===cat));
-  document.querySelector('#count').textContent=filtered.length+" services";
-  document.querySelector('#empty').classList.toggle('hidden',filtered.length!==0);
-  productsEl.innerHTML=filtered.map(p=>{
-    const price=Number(p.selling_price||0), inr=price*USDT_TO_INR;
-    const status=p.stock_status||(Number(p.stock_quantity)===0?'Out of stock':'In stock');
-    const quantity=p.stock_quantity, activation=p.activation_type||'Standard';
-    const available=status==='In stock'||status==='Auto activation'||status==='Manual activation';
-    return `<article class="product">
-      <div class="symbol">${esc((p.name||'K').slice(0,1).toUpperCase())}</div>
-      <h3>${esc(p.name)}</h3><p>${esc(p.description||p.category||'Digital service')}</p>
-      <span class="pill">${esc(p.category||'Service')}</span>
-      <div class="product-price"><strong>${price.toFixed(2)} USD</strong><p>₹${inr.toFixed(2)} INR</p></div>
-      <div class="stock-info"><span class="pill">${esc(status)}</span>${quantity!==null&&quantity!==undefined?`<small>${Number(quantity)} available</small>`:''}</div>
-      <small>Activation: ${esc(activation)}</small>
-      ${available?`<button class="primary order-product" type="button" data-product-id="${esc(p.id)}">Order now</button>`:'<button class="primary" type="button" disabled>Out of stock</button>'}
-    </article>`;
-  }).join('');
-  productsEl.querySelectorAll('.order-product').forEach(button=>button.addEventListener('click',()=>chooseProduct(button.dataset.productId)));
-}
-async function load() {
-  try {
-    const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw new Error('API request failed');
-    const data=await r.json();products=Array.isArray(data)?data:(data.products||[]);
-    const cats=[...new Set(products.map(p=>p.category).filter(Boolean))];
-    categoryEl.innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    render();
-  } catch(e) {productsEl.innerHTML='<div class="loading">Unable to load catalog. Please try again.</div>';document.querySelector('#count').textContent='Catalog unavailable';}
-}
-searchEl.addEventListener('input',render);categoryEl.addEventListener('change',render);
-document.querySelector('#year').textContent=new Date().getFullYear();
-document.querySelector('#orderForm').addEventListener('submit',async event=>{
-  event.preventDefault();
-  const button=document.querySelector('#submitOrder'), output=document.querySelector('#orderMessage');
-  if(!selectedProduct){output.textContent='Please select a product first.';return;}
-  button.disabled=true;output.textContent='Submitting your order request...';
-  try {
-    const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      product_id:selectedProduct.id,
-      customer_name:document.querySelector('#customerName').value.trim(),
-      customer_email:document.querySelector('#customerEmail').value.trim(),
-      quantity:Number(document.querySelector('#orderQuantity').value)
-    })});
-    const result=await response.json();
-    if(!response.ok)throw new Error(result.error||'Could not submit order.');
-    output.textContent=`Request received! Order: ${result.order_number}. Total: $${Number(result.total_amount).toFixed(2)} USD. Payment is still pending; no payment was taken.`;
-    document.querySelector('#orderForm').reset();
-  } catch(error) {output.textContent=error.message||'Order submission failed.';}
-  finally {button.disabled=false;}
-});
-load();
+const $=id=>document.getElementById(id),productsEl=$('products'),searchEl=$('search'),categoryEl=$('category');
+const WHATSAPP_NUMBER='77750329645',USDT_TO_INR=100;
+let products=[],selectedProduct=null,createdOrder=null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function money(v){return '$'+Number(v||0).toFixed(2)+' USD';}
+function chooseProduct(id){selectedProduct=products.find(p=>String(p.id)===String(id));if(!selectedProduct)return;$('selectedProduct').textContent=selectedProduct.name;$('selectedPrice').textContent=money(selectedProduct.selling_price)+' per unit';$('orderQuantity').value=1;$('customerName').value='';$('customerEmail').value='';$('customerWhatsapp').value='';$('transactionId').value='';$('orderMessage').textContent='';showStep(1);$('orderSection').classList.remove('hidden');$('orderSection').scrollIntoView({behavior:'smooth',block:'start'});updateTotal();}
+function updateTotal(){const total=Number(selectedProduct?.selling_price||0)*Number($('orderQuantity').value||1);$('estimatedTotal').textContent=money(total);$('paymentTotal').textContent=money(total);}
+function showStep(n){$('detailsStep').classList.toggle('hidden',n!==1);$('paymentStep').classList.toggle('hidden',n!==2);$('stepOneDot').classList.toggle('active',n===1);$('stepTwoDot').classList.toggle('active',n===2);}
+function render(){const q=(searchEl.value||'').toLowerCase(),cat=categoryEl.value,filtered=products.filter(p=>(p.name||'').toLowerCase().includes(q)&&(!cat||p.category===cat));$('count').textContent=filtered.length+' SERVICES';$('empty').classList.toggle('hidden',filtered.length!==0);productsEl.innerHTML=filtered.map(p=>{const price=Number(p.selling_price||0),status=p.stock_status||(Number(p.stock_quantity)===0?'Out of stock':'In stock'),available=['In stock','Auto activation','Manual activation'].includes(status);return '<article class="product-card"><div class="product-card-top"><span class="product-symbol">'+esc((p.name||'K').slice(0,1).toUpperCase())+'</span><span class="stock-dot '+(available?'available':'')+'">'+esc(status)+'</span></div><div class="product-category">'+esc(p.category||'DIGITAL SERVICE')+'</div><h3>'+esc(p.name)+'</h3><p class="product-description">'+esc(p.description||'A digital service, ready when you are.')+'</p><div class="product-bottom"><div><strong>'+money(price)+'</strong><small>₹'+(price*USDT_TO_INR).toFixed(2)+' INR approx.</small></div>'+(available?'<button class="order-product" data-id="'+esc(p.id)+'" type="button">Order <b>↗</b></button>':'<button class="order-product disabled" disabled>Unavailable</button>')+'</div></article>';}).join('');productsEl.querySelectorAll('[data-id]').forEach(b=>b.addEventListener('click',()=>chooseProduct(b.dataset.id)));}
+async function load(){try{const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw new Error();const d=await r.json();products=Array.isArray(d)?d:(d.products||[]);const cats=[...new Set(products.map(p=>p.category).filter(Boolean))];categoryEl.innerHTML='<option value="">All categories</option>'+cats.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');render();}catch(e){productsEl.innerHTML='<div class="loading">Catalog is temporarily unavailable. Please refresh.</div>';$('count').textContent='CATALOG OFFLINE';}}
+searchEl.addEventListener('input',render);categoryEl.addEventListener('change',render);$('orderQuantity').addEventListener('input',updateTotal);
+$('continuePayment').addEventListener('click',()=>{const form=$('orderForm');for(const id of ['customerName','customerEmail','customerWhatsapp','orderQuantity']){const el=$(id);if(!el.reportValidity())return;}if(!selectedProduct)return;showStep(2);updateTotal();});
+$('backDetails').addEventListener('click',()=>showStep(1));$('cancelOrder').addEventListener('click',()=>{$('orderSection').classList.add('hidden');$('catalog').scrollIntoView({behavior:'smooth'});});
+document.querySelectorAll('input[name="paymentMethod"]').forEach(r=>r.addEventListener('change',()=>{const fam=r.value==='FamPay'&&r.checked;$('fampayPanel').classList.toggle('hidden',!fam);$('usdtPanel').classList.toggle('hidden',fam);}));
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';setTimeout(()=>b.textContent=b.dataset.copy.startsWith('0x')?'Copy address':'Copy',1400);}catch{$('orderMessage').textContent='Copy not available; select the address manually.';}}));
+$('orderForm').addEventListener('submit',async e=>{e.preventDefault();if(!selectedProduct)return;const btn=$('submitOrder'),out=$('orderMessage'),method=document.querySelector('input[name="paymentMethod"]:checked').value;btn.disabled=true;btn.textContent='Saving order…';out.textContent='Saving your order securely…';try{const payload={product_id:selectedProduct.id,customer_name:$('customerName').value.trim(),customer_email:$('customerEmail').value.trim(),customer_whatsapp:$('customerWhatsapp').value.trim(),quantity:Number($('orderQuantity').value),payment_method:method,transaction_id:$('transactionId').value.trim()};const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save order.');createdOrder=d;const msg=['KRIINOX — NEW ORDER', 'Order: '+d.order_number,'Customer: '+payload.customer_name,'Email: '+payload.customer_email,'WhatsApp: '+payload.customer_whatsapp,'Product: '+selectedProduct.name,'Quantity: '+payload.quantity,'Total: '+money(d.total_amount),'Payment: '+method,'Transaction ID / UTR: '+payload.transaction_id,'Payment status: Pending','Please verify payment manually.'].join('\n');out.textContent='Order saved! Opening WhatsApp. Tap Send to send the details.';window.open('https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent(msg),'_blank','noopener');btn.textContent='Order saved';$('orderForm').reset();}catch(err){out.textContent=err.message||'Order submission failed.';btn.disabled=false;btn.textContent='Save order & open WhatsApp ↗';}});
+$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
+$('year').textContent=new Date().getFullYear();load();
