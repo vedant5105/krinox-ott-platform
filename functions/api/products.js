@@ -1,41 +1,52 @@
 export async function onRequestGet({ request, env }) {
+  const cacheKey = new Request(new URL("/api/products?catalog-cache=v1", request.url).toString(), { method: "GET" });
+  const cache = caches.default;
   try {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+
     if (!env.CSX_API_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) {
       return Response.json({ error: "Server configuration missing." }, { status: 503 });
     }
 
-    const [catalogRes, settingsRes] = await Promise.all([
-      fetch("https://api.cssx.store/api/v1/products", {
-        headers: { "X-API-Key": env.CSX_API_KEY }
-      }),
-      fetch(
-        `${env.SUPABASE_URL}/rest/v1/store_settings?id=eq.true&select=markup_percent`,
-        {
-          headers: {
-            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    let catalogRes, settingsRes;
+    try {
+      [catalogRes, settingsRes] = await Promise.all([
+        fetch("https://api.cssx.store/api/v1/products", {
+          headers: { "X-API-Key": env.CSX_API_KEY },
+          signal: controller.signal
+        }),
+        fetch(
+          `${env.SUPABASE_URL}/rest/v1/store_settings?id=eq.true&select=markup_percent`,
+          {
+            headers: {
+              apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+              Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+            },
+            signal: controller.signal
           }
-        }
-      )
-    ]);
+        )
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
 
     if (!catalogRes.ok || !settingsRes.ok) {
-      return Response.json({ error: "Catalog temporarily unavailable." }, { status: 502 });
+      return Response.json({ error: "Catalog temporarily unavailable. Please retry shortly." }, { status: 502 });
     }
 
     const catalog = await catalogRes.json();
     const settings = await settingsRes.json();
-
     if (!Array.isArray(catalog.services)) {
       return Response.json({ error: "Invalid catalog response." }, { status: 502 });
     }
 
     const markup = Number(settings[0]?.markup_percent ?? 20);
-
     const products = catalog.services.map(service => {
       const cost = Number(service.price);
       const stock = Number(service.stock ?? 0);
-
       return {
         id: String(service.service_id),
         provider_service_id: String(service.service_id),
@@ -46,19 +57,22 @@ export async function onRequestGet({ request, env }) {
         currency: "USD",
         stock_quantity: stock,
         stock_status: stock > 0 ? "In stock" : "Out of stock",
-        activation_type: service.manual_activation
-          ? "Manual"
-          : service.type === "activation" ? "Auto" : "Standard",
+        activation_type: service.manual_activation ? "Manual" : service.type === "activation" ? "Auto" : "Standard",
         requires_activation_email: Boolean(service.requires_activation_email),
         max_quantity: service.max_quantity ?? null
       };
     });
 
-    return Response.json(
+    const response = Response.json(
       { products, markup_percent: markup, synced_at: new Date().toISOString() },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300" } }
     );
-  } catch {
-    return Response.json({ error: "Unable to load catalog." }, { status: 502 });
+    await cache.put(cacheKey, response.clone());
+    return response;
+  } catch (error) {
+    const message = error?.name === "AbortError"
+      ? "The service provider is taking too long to respond. Please retry shortly."
+      : "Unable to load catalog. Please retry shortly.";
+    return Response.json({ error: message }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }
