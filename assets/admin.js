@@ -2,7 +2,7 @@ const SUPABASE_URL = "https://lqgqoqdvvetsgvrfatdz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Gs-7dQ5_D6rFzh36QIWhUA_eQQXkrlR";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-function message(t){$("status").textContent=t;}\nlet knownOrderIds=new Set(), firstOrdersLoad=true;
+function message(t){$("status").textContent=t;}\nlet knownOrderIds=new Set(), firstOrdersLoad=true;\nlet knownOrderIds=new Set(), firstOrdersLoad=true;
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;
@@ -37,7 +37,7 @@ async function loadOrders(){
 $("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
 $("refreshButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("syncButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
-$("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+$("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
 async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(e){message(e.message||"Unable to verify admin.");}}start();
