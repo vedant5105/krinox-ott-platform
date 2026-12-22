@@ -6,7 +6,7 @@ export async function onRequestPost({ request, env }) {
     const body = await request.json();
     const orderNumber = String(body.order_number || "").trim().toUpperCase();
     const email = String(body.email || "").trim().toLowerCase();
-    if (!/^KX-[A-F0-9]{12}$/.test(orderNumber) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    if (!/^KX-[A-F0-9]{12}$/.test(orderNumber) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return Response.json({ error: "Enter a valid order number and the email used at checkout." }, { status: 400 });
     }
     const query = new URLSearchParams({
