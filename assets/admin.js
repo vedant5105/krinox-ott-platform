@@ -2,7 +2,8 @@ const SUPABASE_URL = "https://lqgqoqdvvetsgvrfatdz.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Gs-7dQ5_D6rFzh36QIWhUA_eQQXkrlR";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-function message(t){$("status").textContent=t;}\nlet knownOrderIds=new Set(), firstOrdersLoad=true;\nlet knownOrderIds=new Set(), firstOrdersLoad=true;
+function message(t){$("status").textContent=t;}
+let knownOrderIds=new Set(), firstOrdersLoad=true;
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;
@@ -19,12 +20,16 @@ async function loadOverview(){
 async function loadOrders(){
  const status=$("ordersStatus"),list=$("ordersList");status.textContent="Loading orders...";list.replaceChildren();
  try{const s=await getSession();const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load orders.");
- if(!d.orders.length){status.textContent="No orders yet.";return;}status.textContent="Showing "+d.orders.length+" latest orders.";
+ if(!d.orders.length){status.textContent="No orders yet.";firstOrdersLoad=false;return;}
+ const incoming=d.orders.filter(o=>!knownOrderIds.has(String(o.id)));
+ if(!firstOrdersLoad&&incoming.length){$("newOrderBadge").classList.remove("hidden");status.textContent="🔔 "+incoming.length+" new order(s) received!";}else{status.textContent="Showing "+d.orders.length+" latest orders.";}
+ knownOrderIds=new Set(d.orders.map(o=>String(o.id)));firstOrdersLoad=false;
  for(const o of d.orders){
   const card=document.createElement("article");card.className="order-card";
   const h=document.createElement("div");h.className="order-heading";const title=document.createElement("strong");title.textContent=o.order_number||"Order #"+o.id;const date=document.createElement("span");date.textContent=new Date(o.created_at).toLocaleString();h.append(title,date);
   const detail=document.createElement("p");detail.textContent=o.customer_name+" • "+o.product_name+" • Qty "+o.quantity+" • $"+Number(o.total_amount).toFixed(2);
-  const email=document.createElement("p");email.className="muted";email.textContent=(o.customer_email||"No customer email")+" • WhatsApp: "+(o.customer_whatsapp||"Not provided");\n  const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Transaction ID: "+(o.transaction_id||"Not provided");
+  const email=document.createElement("p");email.className="muted";email.textContent=(o.customer_email||"No customer email")+" • WhatsApp: "+(o.customer_whatsapp||"Not provided");
+  const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Transaction ID: "+(o.transaction_id||"Not provided");
   const controls=document.createElement("div");controls.className="order-controls";
   const pay=document.createElement("select");["Pending","Paid","Failed"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Payment: "+v;pay.append(x);});pay.value=o.payment_status;
   const st=document.createElement("select");["Pending","Processing","Completed","Cancelled"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Order: "+v;st.append(x);});st.value=o.order_status;
@@ -37,7 +42,10 @@ async function loadOrders(){
 $("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
 $("refreshButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("syncButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
-$("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+$("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});
+setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
 async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(e){message(e.message||"Unable to verify admin.");}}start();
