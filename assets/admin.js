@@ -12,6 +12,13 @@ function message(text) {
   $("status").textContent = text;
 }
 
+async function getSession() {
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  if (!data.session) throw new Error("Please sign in again.");
+  return data.session;
+}
+
 async function checkAdmin() {
   const { data: { session }, error } = await client.auth.getSession();
 
@@ -33,23 +40,24 @@ async function checkAdmin() {
 
   if (!profile || profile.is_admin !== true) {
     await client.auth.signOut();
-    $("login").classList.remove("hidden");
-    $("dashboard").classList.add("hidden");
     throw new Error("Admin permission not found.");
   }
 
   $("login").classList.add("hidden");
   $("dashboard").classList.remove("hidden");
+
+  if ($("headerActions")) {
+    $("headerActions").classList.remove("hidden");
+  }
+
   return true;
 }
 
 async function loadOverview() {
   try {
-    message("Loading live reseller information...");
+    message("Loading dashboard...");
 
-    const { data: { session }, error } = await client.auth.getSession();
-
-    if (error || !session) throw new Error("Please sign in again.");
+    const session = await getSession();
 
     const response = await fetch("/api/admin/overview", {
       headers: {
@@ -71,6 +79,10 @@ async function loadOverview() {
     $("availableProducts").textContent = data.available_products;
     $("outOfStock").textContent = data.out_of_stock;
 
+    if (data.markup_percent !== undefined) {
+      $("markupInput").value = data.markup_percent;
+    }
+
     $("syncTime").textContent =
       "Last refreshed: " + new Date(data.synced_at).toLocaleString();
 
@@ -81,6 +93,63 @@ async function loadOverview() {
   }
 }
 
+// SAVE MARKUP
+$("saveMarkupButton").addEventListener("click", async () => {
+  const button = $("saveMarkupButton");
+  const status = $("markupStatus");
+  const markup = Number($("markupInput").value);
+
+  if (!Number.isFinite(markup) || markup < 0 || markup > 100) {
+    status.textContent = "Enter a value between 0 and 100.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Saving markup...";
+
+  try {
+    const session = await getSession();
+
+    const response = await fetch("/api/admin/settings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.access_token}`
+      },
+      body: JSON.stringify({
+        markup_percent: markup
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || result.success !== true) {
+      throw new Error(
+        result.details || result.error || "Could not save markup."
+      );
+    }
+
+    $("markupInput").value = result.markup_percent;
+    status.textContent =
+      "Saved successfully: " + result.markup_percent + "%";
+
+    await loadOverview();
+
+  } catch (error) {
+    status.textContent = error.message || "Save failed.";
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// REFRESH DASHBOARD
+$("refreshButton").addEventListener("click", loadOverview);
+
+if ($("syncButton")) {
+  $("syncButton").addEventListener("click", loadOverview);
+}
+
+// LOGIN
 $("loginForm").addEventListener("submit", async event => {
   event.preventDefault();
 
@@ -95,9 +164,9 @@ $("loginForm").addEventListener("submit", async event => {
 
     if (error) throw error;
 
-    const allowed = await checkAdmin();
-
-    if (allowed) await loadOverview();
+    if (await checkAdmin()) {
+      await loadOverview();
+    }
 
   } catch (error) {
     message(error.message || "Login failed.");
@@ -106,19 +175,26 @@ $("loginForm").addEventListener("submit", async event => {
   }
 });
 
-$("refreshButton").addEventListener("click", loadOverview);
-
+// LOGOUT
 $("logoutButton").addEventListener("click", async () => {
   await client.auth.signOut();
+
   $("dashboard").classList.add("hidden");
   $("login").classList.remove("hidden");
+
+  if ($("headerActions")) {
+    $("headerActions").classList.add("hidden");
+  }
+
   message("Signed out.");
 });
 
+// START
 async function start() {
   try {
-    const allowed = await checkAdmin();
-    if (allowed) await loadOverview();
+    if (await checkAdmin()) {
+      await loadOverview();
+    }
   } catch (error) {
     message(error.message || "Unable to verify admin.");
   }
