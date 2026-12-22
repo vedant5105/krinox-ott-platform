@@ -7,10 +7,16 @@ export async function onRequestPost({ request, env }) {
     const name = String(body.customer_name || "").trim();
     const email = String(body.customer_email || "").trim().toLowerCase();
     const productId = String(body.product_id || "").trim();
+    const whatsapp = String(body.customer_whatsapp || "").trim();
+    const paymentMethod = String(body.payment_method || "").trim();
+    const transactionId = String(body.transaction_id || "").trim();
     const quantity = Number(body.quantity);
 
     if (name.length < 2 || name.length > 100) return Response.json({ error: "Enter your name (2–100 characters)." }, { status: 400 });
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: "Enter a valid email address." }, { status: 400 });
+    if (whatsapp.length < 6 || whatsapp.length > 30) return Response.json({ error: "Enter a valid WhatsApp number." }, { status: 400 });
+    if (!["FamPay", "USDT (BEP-20)"].includes(paymentMethod)) return Response.json({ error: "Choose a valid payment method." }, { status: 400 });
+    if (!transactionId || transactionId.length > 120) return Response.json({ error: "Enter your transaction ID / UTR." }, { status: 400 });
     if (!productId || productId.length > 80) return Response.json({ error: "Choose a valid product." }, { status: 400 });
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return Response.json({ error: "Quantity must be between 1 and 10." }, { status: 400 });
 
@@ -51,6 +57,9 @@ export async function onRequestPost({ request, env }) {
         order_number: orderNumber,
         customer_name: name,
         customer_email: email,
+        customer_whatsapp: whatsapp,
+        payment_method: paymentMethod,
+        transaction_id: transactionId,
         product_name: service.name,
         quantity,
         total_amount: total,
@@ -65,7 +74,7 @@ export async function onRequestPost({ request, env }) {
       total_amount: total,
       currency: "USD",
       payment_status: "Pending",
-      message: "Order request received. Payment has not been taken."
+      message: "Order request saved. Verify payment manually."
     }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch {
     return Response.json({ error: "Order request failed. Please try again." }, { status: 500 });
