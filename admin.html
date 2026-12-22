@@ -1,1 +1,79 @@
 
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09090f">
+  <title>KRIINOX Admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px;
+      background: #09090f; color: #f5f3ff;
+      font-family: Arial, sans-serif;
+      display: grid; place-items: center;
+    }
+    .panel {
+      width: 100%; max-width: 440px; padding: 28px;
+      background: #151421; border: 1px solid #302b43;
+      border-radius: 20px;
+    }
+    .brand { font-size: 23px; font-weight: bold; letter-spacing: 2px; }
+    .brand span { color: #a78bfa; }
+    h1 { margin: 28px 0 8px; font-size: 27px; }
+    p { color: #aaa5b9; line-height: 1.6; }
+    input, button {
+      width: 100%; padding: 15px; margin-top: 14px;
+      border-radius: 10px; font-size: 15px;
+    }
+    input {
+      color: white; background: #0d0c15;
+      border: 1px solid #39344b;
+    }
+    button {
+      border: 0; background: #9875ef;
+      color: white; font-weight: bold; cursor: pointer;
+    }
+    button:disabled { opacity: .5; }
+    #status { font-size: 13px; overflow-wrap: anywhere; }
+    .hidden { display: none; }
+    .stat {
+      margin-top: 16px; padding: 18px;
+      background: #0d0c15; border-radius: 12px;
+      border: 1px solid #302b43;
+    }
+  </style>
+</head>
+<body>
+  <main class="panel">
+    <div class="brand">KRIINOX<span>.</span></div>
+
+    <section id="login">
+      <h1>Admin Login</h1>
+      <p>Sign in to access your store dashboard.</p>
+      <form id="loginForm">
+        <input id="email" type="email"
+          placeholder="Admin email" required autocomplete="username">
+        <input id="password" type="password"
+          placeholder="Password" required autocomplete="current-password">
+        <button id="loginButton" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <h1>Dashboard</h1>
+      <p>Admin access verified.</p>
+      <div class="stat">CSxStore Wallet<br><strong>Coming next</strong></div>
+      <div class="stat">Live Catalog<br><strong>Connected separately</strong></div>
+      <div class="stat">Order Management<br><strong>Coming next</strong></div>
+      <button id="logoutButton">Sign out</button>
+    </section>
+
+    <p id="status" role="status"></p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/admin.js"></script>
+</body>
+</html>
