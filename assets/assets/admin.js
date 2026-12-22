@@ -1,10 +1,5 @@
-
-
-const SUPABASE_URL =
-  "https://lqgqoqdvvetsgvrfatdz.supabase.co";
-
-const SUPABASE_KEY =
-  "sb_publishable_Gs-7dQ5_D6rFzh36QIWhUA_eQQXkrlR";
+const SUPABASE_URL = "https://lqgqoqdvvetsgvrfatdz.supabase.co";
+const SUPABASE_KEY = "YOUR_EXISTING_PUBLISHABLE_KEY";
 
 const client = window.supabase.createClient(
   SUPABASE_URL,
@@ -17,41 +12,49 @@ const statusEl = document.querySelector("#status");
 const loginButton = document.querySelector("#loginButton");
 
 async function checkAdmin() {
-  const { data: { user }, error } =
-    await client.auth.getUser();
+  statusEl.textContent = "Checking account...";
 
-  if (error || !user) {
-    login.classList.remove("hidden");
-    dashboard.classList.add("hidden");
-    return;
-  }
+  try {
+    const { data: { user }, error } = await client.auth.getUser();
 
-  const { data: profile, error: profileError } =
-    await client
+    if (error) throw error;
+
+    if (!user) {
+      login.classList.remove("hidden");
+      dashboard.classList.add("hidden");
+      statusEl.textContent = "Please sign in.";
+      return;
+    }
+
+    const { data, error: profileError } = await client
       .from("profiles")
       .select("is_admin")
       .eq("id", user.id)
       .maybeSingle();
 
-  if (profileError || !profile || profile.is_admin !== true) {
-    await client.auth.signOut();
+    if (profileError) throw profileError;
+
+    if (!data || data.is_admin !== true) {
+      await client.auth.signOut();
+      throw new Error("Admin permission not found.");
+    }
+
+    login.classList.add("hidden");
+    dashboard.classList.remove("hidden");
+    statusEl.textContent = "Admin access verified.";
+  } catch (error) {
     login.classList.remove("hidden");
     dashboard.classList.add("hidden");
-    statusEl.textContent = "Admin permission not found.";
-    return;
+    statusEl.textContent = error.message || "Login check failed.";
   }
-
-  login.classList.add("hidden");
-  dashboard.classList.remove("hidden");
-  statusEl.textContent = "Welcome, admin.";
 }
 
-document.querySelector("#loginForm")
-  .addEventListener("submit", async (event) => {
-    event.preventDefault();
-    loginButton.disabled = true;
-    statusEl.textContent = "Signing in...";
+document.querySelector("#loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  loginButton.disabled = true;
+  statusEl.textContent = "Signing in...";
 
+  try {
     const email = document.querySelector("#email").value.trim();
     const password = document.querySelector("#password").value;
 
@@ -60,24 +63,19 @@ document.querySelector("#loginForm")
       password
     });
 
-    if (error) {
-      statusEl.textContent = error.message;
-    } else {
-      await checkAdmin();
-    }
+    if (error) throw error;
 
-    loginButton.disabled = false;
-  });
-
-document.querySelector("#logoutButton")
-  .addEventListener("click", async () => {
-    await client.auth.signOut();
-    statusEl.textContent = "Signed out.";
     await checkAdmin();
-  });
+  } catch (error) {
+    statusEl.textContent = error.message || "Login failed.";
+  } finally {
+    loginButton.disabled = false;
+  }
+});
 
-client.auth.onAuthStateChange(() => {
-  setTimeout(checkAdmin, 0);
+document.querySelector("#logoutButton").addEventListener("click", async () => {
+  await client.auth.signOut();
+  await checkAdmin();
 });
 
 checkAdmin();
