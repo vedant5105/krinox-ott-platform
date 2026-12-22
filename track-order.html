@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080910"><title>Track Your Order — KRIINOX</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/assets/styles.css"></head>
+<body class="checkout-page">
+<header class="topbar"><a class="brand" href="/">KRIINOX<span>®</span></a><nav><a href="/">Marketplace</a><a href="/track-order.html">Track Order</a><a class="nav-cta" href="https://wa.me/77750329645" target="_blank" rel="noopener">Support <b>↗</b></a></nav><button class="mobile-menu" aria-label="Open menu" id="mobileMenu">☰</button></header>
+<main class="page-checkout">
+<div class="checkout-heading"><div class="eyebrow">KRIINOX / ORDER TRACKING</div><h1>Track your <em>order.</em></h1><p class="muted">Enter the order number and email address you used at checkout to see the latest status.</p></div>
+<form id="trackForm" class="checkout-card">
+<div class="form-grid">
+<label>Order number<input id="orderNumber" required maxlength="15" placeholder="KX-XXXXXXXXXXXX" autocomplete="off"></label>
+<label>Checkout email<input id="email" type="email" required maxlength="254" placeholder="you@example.com" autocomplete="email"></label>
+</div>
+<button class="primary full" id="trackButton" type="submit">Check order status <b>→</b></button>
+<p id="trackMessage" class="status-message" role="status"></p>
+<div id="orderResult" class="tracking-result hidden" aria-live="polite"></div>
+</form>
+<p class="muted" style="text-align:center;margin-top:20px">Can't find your order? <a href="https://wa.me/77750329645" target="_blank" rel="noopener" style="color:#c4b4ff">Contact support ↗</a></p>
+</main>
+<footer><a class="brand" href="/">KRIINOX<span>®</span></a><span>© <span id="year"></span> KRIINOX. Built for the digital era.</span><a href="/">Back to marketplace ↗</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function prettyDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString();}
+function statusLabel(value){return ({Pending:'Pending',Processing:'Processing',Completed:'Completed',Cancelled:'Cancelled',Paid:'Paid',Failed:'Failed'})[value]||value||'Pending';}
+function resultCard(o){
+ const steps=[['Pending','Order placed'],['Processing','Processing'],['Completed','Completed']];
+ const current=o.order_status;
+ const done=current==='Completed'?3:current==='Processing'?2:1;
+ const timeline=steps.map((s,i)=>'<div class="track-step '+(i<done?'done':'')+'"><span class="track-dot">'+(i<done?'✓':String(i+1))+'</span><div><b>'+s[1]+'</b><small>'+(i===0?'We received your order':i===1?'Your order is being worked on':'Your order is marked complete')+'</small></div></div>').join('');
+ return '<div class="tracking-order"><div class="tracking-head"><div><small>ORDER NUMBER</small><strong>'+esc(o.order_number)+'</strong></div><span class="track-badge">'+esc(statusLabel(current))+'</span></div><div class="tracking-info"><div><small>Service</small><b>'+esc(o.product_name)+'</b></div><div><small>Quantity</small><b>'+esc(o.quantity)+'</b></div><div><small>Order total</small><b>$'+Number(o.total_amount||0).toFixed(2)+' USD</b></div><div><small>Payment status</small><b>'+esc(statusLabel(o.payment_status))+'</b></div><div><small>Placed</small><b>'+esc(prettyDate(o.created_at))+'</b></div><div><small>Last updated</small><b>'+esc(prettyDate(o.updated_at))+'</b></div></div><h3>Order progress</h3><div class="track-timeline">'+timeline+'</div><p class="track-note">'+(o.payment_status==='Pending'?'Your payment is awaiting manual verification.':o.payment_status==='Paid'?'Your payment has been marked as verified.':'Payment status: '+esc(o.payment_status)+'.')+'</p></div>';
+}
+$('trackForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!$('trackForm').reportValidity())return;
+ const btn=$('trackButton'),msg=$('trackMessage'),box=$('orderResult');
+ btn.disabled=true;btn.textContent='Checking…';msg.textContent='';box.classList.add('hidden');box.innerHTML='';
+ try{
+  const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_number:$('orderNumber').value.trim(),email:$('email').value.trim()})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to find this order.');
+  box.innerHTML=resultCard(data.order);box.classList.remove('hidden');
+ }catch(err){msg.textContent=err.message||'Tracking is temporarily unavailable.';}
+ finally{btn.disabled=false;btn.innerHTML='Check order status <b>→</b>';}
+});
+$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
+$('year').textContent=new Date().getFullYear();
+</script></body></html>
