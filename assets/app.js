@@ -1,3 +1,5 @@
+window.addEventListener('error',function(e){const el=document.getElementById('products');if(el)el.innerHTML='<div class="loading">Catalogue script error: '+String(e.message||'Unknown error').replace(/[&<>"]/g,'')+'</div>';const c=document.getElementById('count');if(c)c.textContent='CATALOGUE ERROR';});
+window.addEventListener('unhandledrejection',function(e){const el=document.getElementById('products');if(el)el.innerHTML='<div class="loading">Catalogue request error: '+String(e.reason?.message||e.reason||'Unknown error').replace(/[&<>"]/g,'')+'</div>';const c=document.getElementById('count');if(c)c.textContent='CATALOGUE ERROR';});
 const $=id=>document.getElementById(id),productsEl=$('products'),searchEl=$('search'),categoryEl=$('category');
 const WHATSAPP_NUMBER='77750329645',USDT_TO_INR=100;
 let products=[],selectedProduct=null;
