@@ -20,7 +20,9 @@ export async function onRequestGet({ request, env }) {
       headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY }
     });
     if (!r.ok) return Response.json({ error: "Could not load orders.", details: await r.text() }, { status: 502 });
-    return Response.json({ orders: await r.json() }, { headers: { "Cache-Control": "no-store" } });
+    const orders=await r.json();
+    await Promise.all(orders.map(async o=>{if(!o.payment_proof_path)return;o.payment_proof_url=null;const sr=await fetch(env.SUPABASE_URL+"/storage/v1/object/sign/payment-proofs/"+o.payment_proof_path,{method:"POST",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});if(sr.ok){const signed=await sr.json();o.payment_proof_url=env.SUPABASE_URL+"/storage/v1"+signed.signedURL;}}));
+    return Response.json({ orders }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ error: "Orders request failed." }, { status: 500 }); }
 }
 export async function onRequestPatch({ request, env }) {
