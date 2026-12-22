@@ -94,7 +94,7 @@ input{
   h1{font-size:25px}
   .card{padding:18px}
 }
-.order-list{display:grid;gap:12px;margin-top:14px}.order-card{background:#0f0e18;border:1px solid #39344b;border-radius:13px;padding:16px}.order-heading{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.order-heading span,.order-card .muted{color:#aaa5b9;font-size:13px}.order-card p{margin:10px 0;overflow-wrap:anywhere}.order-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.order-controls select{min-width:140px;flex:1;padding:11px;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:9px}.order-controls button{padding:11px 15px}</style>
+.new-order-badge{background:#a78bfa;color:#100d1d;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:800;letter-spacing:.08em}.order-list{display:grid;gap:12px;margin-top:14px}.order-card{background:#0f0e18;border:1px solid #39344b;border-radius:13px;padding:16px}.order-heading{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.order-heading span,.order-card .muted{color:#aaa5b9;font-size:13px}.order-card p{margin:10px 0;overflow-wrap:anywhere}.order-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.order-controls select{min-width:140px;flex:1;padding:11px;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:9px}.order-controls button{padding:11px 15px}</style>
 </head>
 
 <body>
@@ -104,6 +104,7 @@ input{
   <div class="brand">KRIINOX<span>.</span> ADMIN</div>
 
   <div class="actions hidden" id="headerActions">
+    <span id="newOrderBadge" class="new-order-badge hidden">NEW ORDER</span>
     <button class="secondary" id="refreshButton" type="button">
       ↻ Refresh
     </button>
