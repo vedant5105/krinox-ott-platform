@@ -29,13 +29,13 @@ async function loadOrders(){
   const h=document.createElement("div");h.className="order-heading";const title=document.createElement("strong");title.textContent=o.order_number||"Order #"+o.id;const date=document.createElement("span");date.textContent=new Date(o.created_at).toLocaleString();h.append(title,date);
   const detail=document.createElement("p");detail.textContent=o.customer_name+" • "+o.product_name+" • Qty "+o.quantity+" • $"+Number(o.total_amount).toFixed(2);
   const email=document.createElement("p");email.className="muted";email.textContent=(o.customer_email||"No customer email")+" • WhatsApp: "+(o.customer_whatsapp||"Not provided");
-  const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Transaction ID: "+(o.transaction_id||"Not provided");
+  const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Reference: "+(o.transaction_id||"Not provided");const proof=document.createElement("p");proof.className="muted";if(o.payment_proof_url){const link=document.createElement("a");link.href=o.payment_proof_url;link.target="_blank";link.rel="noopener";link.textContent="View payment proof ↗";proof.append(link);}else{proof.textContent="No payment proof attached";}
   const controls=document.createElement("div");controls.className="order-controls";
   const pay=document.createElement("select");["Pending","Paid","Failed"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Payment: "+v;pay.append(x);});pay.value=o.payment_status;
   const st=document.createElement("select");["Pending","Processing","Completed","Cancelled"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Order: "+v;st.append(x);});st.value=o.order_status;
   const save=document.createElement("button");save.type="button";save.textContent="Save";
   save.addEventListener("click",async()=>{save.disabled=true;try{const ss=await getSession();const rr=await fetch("/api/admin/orders",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ss.access_token},body:JSON.stringify({id:o.id,payment_status:pay.value,order_status:st.value})});const result=await rr.json();if(!rr.ok)throw new Error(result.error||"Update failed.");status.textContent="Order "+(result.order.order_number||result.order.id)+" updated.";}catch(e){status.textContent=e.message||"Update failed.";}finally{save.disabled=false;}});
-  controls.append(pay,st,save);card.append(h,detail,email,payment,controls);list.append(card);
+  controls.append(pay,st,save);card.append(h,detail,email,payment,proof,controls);list.append(card);
  }
  }catch(e){status.textContent=e.message||"Could not load orders.";}
 }
