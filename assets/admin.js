@@ -3,122 +3,125 @@ const SUPABASE_KEY = "sb_publishable_Gs-7dQ5_D6rFzh36QIWhUA_eQQXkrlR";
 
 const client = window.supabase.createClient(
   SUPABASE_URL,
-  SUPABASE_KEY,
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true
-    }
-  }
+  SUPABASE_KEY
 );
 
-const login = document.querySelector("#login");
-const dashboard = document.querySelector("#dashboard");
-const statusEl = document.querySelector("#status");
-const loginButton = document.querySelector("#loginButton");
+const $ = id => document.getElementById(id);
 
-function showLogin(message = "") {
-  login.classList.remove("hidden");
-  dashboard.classList.add("hidden");
-  statusEl.textContent = message;
-}
-
-function showDashboard() {
-  login.classList.add("hidden");
-  dashboard.classList.remove("hidden");
-  statusEl.textContent = "Admin access verified.";
+function message(text) {
+  $("status").textContent = text;
 }
 
 async function checkAdmin() {
-  statusEl.textContent = "Checking admin access...";
+  const { data: { session }, error } = await client.auth.getSession();
 
+  if (error) throw error;
+
+  if (!session) {
+    $("login").classList.remove("hidden");
+    $("dashboard").classList.add("hidden");
+    return false;
+  }
+
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  if (profileError) throw profileError;
+
+  if (!profile || profile.is_admin !== true) {
+    await client.auth.signOut();
+    $("login").classList.remove("hidden");
+    $("dashboard").classList.add("hidden");
+    throw new Error("Admin permission not found.");
+  }
+
+  $("login").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  return true;
+}
+
+async function loadOverview() {
   try {
-    const { data: { session }, error } =
-      await client.auth.getSession();
+    message("Loading live reseller information...");
 
-    if (error) throw error;
+    const { data: { session }, error } = await client.auth.getSession();
 
-    if (!session) {
-      showLogin("Please sign in to continue.");
-      return;
+    if (error || !session) throw new Error("Please sign in again.");
+
+    const response = await fetch("/api/admin/overview", {
+      headers: {
+        Authorization: `Bearer ${session.access_token}`
+      },
+      cache: "no-store"
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Dashboard request failed.");
     }
 
-    const { data: profile, error: profileError } =
-      await client
-        .from("profiles")
-        .select("is_admin")
-        .eq("id", session.user.id)
-        .maybeSingle();
+    $("wallet").textContent =
+      "$" + Number(data.wallet_balance).toFixed(2);
 
-    if (profileError) throw profileError;
+    $("totalProducts").textContent = data.total_products;
+    $("availableProducts").textContent = data.available_products;
+    $("outOfStock").textContent = data.out_of_stock;
 
-    if (!profile || profile.is_admin !== true) {
-      await client.auth.signOut();
-      showLogin("Admin permission not found.");
-      return;
-    }
+    $("syncTime").textContent =
+      "Last refreshed: " + new Date(data.synced_at).toLocaleString();
 
-    showDashboard();
+    message("Dashboard updated successfully.");
 
   } catch (error) {
-    showLogin(error.message || "Unable to verify admin access.");
+    message(error.message || "Unable to load dashboard.");
   }
 }
 
-document.querySelector("#loginForm")
-  .addEventListener("submit", async (event) => {
-    event.preventDefault();
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
 
-    loginButton.disabled = true;
-    statusEl.textContent = "Signing in...";
+  $("loginButton").disabled = true;
+  message("Signing in...");
 
-    try {
-      const email =
-        document.querySelector("#email").value.trim();
+  try {
+    const { error } = await client.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value
+    });
 
-      const password =
-        document.querySelector("#password").value;
+    if (error) throw error;
 
-      const { data, error } =
-        await client.auth.signInWithPassword({
-          email,
-          password
-        });
+    const allowed = await checkAdmin();
 
-      if (error) throw error;
+    if (allowed) await loadOverview();
 
-      if (!data.session) {
-        throw new Error("Supabase did not create a login session.");
-      }
-
-      await checkAdmin();
-
-    } catch (error) {
-      showLogin(error.message || "Login failed.");
-    } finally {
-      loginButton.disabled = false;
-    }
-  });
-
-document.querySelector("#logoutButton")
-  .addEventListener("click", async () => {
-    statusEl.textContent = "Signing out...";
-
-    const { error } = await client.auth.signOut();
-
-    if (error) {
-      statusEl.textContent = error.message;
-      return;
-    }
-
-    showLogin("You have signed out.");
-  });
-
-client.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_OUT" || !session) {
-    showLogin("Please sign in.");
+  } catch (error) {
+    message(error.message || "Login failed.");
+  } finally {
+    $("loginButton").disabled = false;
   }
 });
 
-checkAdmin();
+$("refreshButton").addEventListener("click", loadOverview);
+
+$("logoutButton").addEventListener("click", async () => {
+  await client.auth.signOut();
+  $("dashboard").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  message("Signed out.");
+});
+
+async function start() {
+  try {
+    const allowed = await checkAdmin();
+    if (allowed) await loadOverview();
+  } catch (error) {
+    message(error.message || "Unable to verify admin.");
+  }
+}
+
+start();
