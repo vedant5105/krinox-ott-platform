@@ -3,6 +3,18 @@
 <body>
 <header class="topbar"><a class="brand" href="/">KRIINOX<span>.</span></a><nav><a href="#catalog">Catalog</a><a href="#about">About</a><a class="nav-cta" href="#catalog">Explore</a></nav></header>
 <main><section class="hero"><div class="eyebrow">DIGITAL SERVICES • SIMPLE • SECURE</div><h1>Your digital world.<br><span>One destination.</span></h1><p>Discover authorized digital services with clear product details and straightforward support.</p><a class="primary" href="#catalog">Explore catalog <b>↗</b></a><div class="hero-glow"></div></section>
-<section id="catalog" class="section"><div class="section-head"><div><div class="eyebrow">CURATED COLLECTION</div><h2>Explore services</h2></div><span id="count" class="muted">Loading…</span></div><div class="toolbar"><input id="search" placeholder="Search services…" autocomplete="off"><select id="category"><option value="">All categories</option></select></div><div id="products" class="grid"><div class="loading">Loading catalog…</div></div><p id="empty" class="muted hidden">No products match your search.</p></section>
+<section id="catalog" class="section"><div class="section-head"><div><div class="eyebrow">CURATED COLLECTION</div><h2>Explore services</h2></div><span id="count" class="muted">Loading…</span></div><div class="toolbar"><input id="search" placeholder="Search services…" autocomplete="off"><select id="category"><option value="">All categories</option></select></div><div id="products" class="grid"><div class="loading">Loading catalog…</div></div><p id="empty" class="muted hidden">No products match your search.</p>
+<section id="orderSection" class="section hidden">
+  <div class="section-head"><div><div class="eyebrow">ORDER REQUEST</div><h2>Place an order</h2></div></div>
+  <form id="orderForm" class="order-form">
+    <p id="selectedProduct" class="muted">Selected product: —</p>
+    <label for="customerName">Your name</label><input id="customerName" name="customer_name" required minlength="2" maxlength="100" autocomplete="name">
+    <label for="customerEmail">Email address</label><input id="customerEmail" name="customer_email" type="email" required maxlength="254" autocomplete="email">
+    <label for="orderQuantity">Quantity</label><input id="orderQuantity" name="quantity" type="number" min="1" max="10" value="1" required>
+    <button class="primary" id="submitOrder" type="submit">Submit order request</button>
+    <p id="orderMessage" class="muted" role="status">No payment is collected at this stage.</p>
+  </form>
+</section>
+</section>
 <section id="about" class="about"><div class="eyebrow">KRIINOX STANDARD</div><h2>Clear details.<br>Reliable support.</h2><p>Only list products and services you are authorized to distribute. Product availability and terms may vary by provider.</p></section></main>
 <footer><span class="brand">KRIINOX<span>.</span></span><span>© <span id="year"></span> KRIINOX</span></footer><script src="/assets/app.js" defer></script></body></html>
