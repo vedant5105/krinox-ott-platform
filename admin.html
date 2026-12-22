@@ -2,78 +2,84 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#09090f">
-  <title>KRIINOX Admin</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; padding: 24px;
-      background: #09090f; color: #f5f3ff;
-      font-family: Arial, sans-serif;
-      display: grid; place-items: center;
-    }
-    .panel {
-      width: 100%; max-width: 440px; padding: 28px;
-      background: #151421; border: 1px solid #302b43;
-      border-radius: 20px;
-    }
-    .brand { font-size: 23px; font-weight: bold; letter-spacing: 2px; }
-    .brand span { color: #a78bfa; }
-    h1 { margin: 28px 0 8px; font-size: 27px; }
-    p { color: #aaa5b9; line-height: 1.6; }
-    input, button {
-      width: 100%; padding: 15px; margin-top: 14px;
-      border-radius: 10px; font-size: 15px;
-    }
-    input {
-      color: white; background: #0d0c15;
-      border: 1px solid #39344b;
-    }
-    button {
-      border: 0; background: #9875ef;
-      color: white; font-weight: bold; cursor: pointer;
-    }
-    button:disabled { opacity: .5; }
-    #status { font-size: 13px; overflow-wrap: anywhere; }
-    .hidden { display: none; }
-    .stat {
-      margin-top: 16px; padding: 18px;
-      background: #0d0c15; border-radius: 12px;
-      border: 1px solid #302b43;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#09090f">
+<title>KRIINOX Admin Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09090f;color:#f5f3ff;font-family:Arial,sans-serif;padding:22px}
+.wrap{max-width:1000px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-size:23px;font-weight:800;letter-spacing:2px}
+.brand span{color:#a78bfa}
+h1{font-size:30px;margin:35px 0 5px}
+.muted{color:#aaa5b9}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:15px;margin-top:25px}
+.card{background:#151421;border:1px solid #302b43;border-radius:16px;padding:22px}
+.card p{color:#aaa5b9;margin:0 0 12px}
+.value{font-size:29px;font-weight:800;overflow-wrap:anywhere}
+button{background:#9875ef;color:white;border:0;border-radius:10px;padding:12px 17px;font-weight:bold;cursor:pointer}
+button.secondary{background:#29253a}
+input{width:100%;padding:14px;margin:10px 0;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:10px}
+.panel{max-width:420px;margin:70px auto;background:#151421;padding:25px;border:1px solid #302b43;border-radius:18px}
+.hidden{display:none}
+#status{margin-top:15px;color:#c4b5fd;overflow-wrap:anywhere}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+</style>
 </head>
 <body>
-  <main class="panel">
-    <div class="brand">KRIINOX<span>.</span></div>
+<div class="wrap">
+<header>
+  <div class="brand">KRIINOX<span>.</span> ADMIN</div>
+  <div class="actions">
+    <button class="secondary" id="refreshButton" type="button">↻ Refresh</button>
+    <button class="secondary" id="logoutButton" type="button">Sign out</button>
+  </div>
+</header>
 
-    <section id="login">
-      <h1>Admin Login</h1>
-      <p>Sign in to access your store dashboard.</p>
-      <form id="loginForm">
-        <input id="email" type="email"
-          placeholder="Admin email" required autocomplete="username">
-        <input id="password" type="password"
-          placeholder="Password" required autocomplete="current-password">
-        <button id="loginButton" type="submit">Sign in</button>
-      </form>
-    </section>
+<section id="login" class="panel">
+  <h1>Admin Login</h1>
+  <p class="muted">Sign in to manage your store.</p>
+  <form id="loginForm">
+    <input id="email" type="email" placeholder="Admin email" required>
+    <input id="password" type="password" placeholder="Password" required>
+    <button id="loginButton" type="submit">Sign in</button>
+  </form>
+</section>
 
-    <section id="dashboard" class="hidden">
-      <h1>Dashboard</h1>
-      <p>Admin access verified.</p>
-      <div class="stat">CSxStore Wallet<br><strong>Coming next</strong></div>
-      <div class="stat">Live Catalog<br><strong>Connected separately</strong></div>
-      <div class="stat">Order Management<br><strong>Coming next</strong></div>
-      <button id="logoutButton">Sign out</button>
-    </section>
+<section id="dashboard" class="hidden">
+  <h1>Dashboard Overview</h1>
+  <p class="muted">Live information from your CSxStore reseller account.</p>
 
-    <p id="status" role="status"></p>
-  </main>
+  <div class="grid">
+    <div class="card">
+      <p>CSxStore Wallet</p>
+      <div class="value" id="wallet">$--</div>
+    </div>
+    <div class="card">
+      <p>Total Products</p>
+      <div class="value" id="totalProducts">--</div>
+    </div>
+    <div class="card">
+      <p>Available Products</p>
+      <div class="value" id="availableProducts">--</div>
+    </div>
+    <div class="card">
+      <p>Out of Stock</p>
+      <div class="value" id="outOfStock">--</div>
+    </div>
+  </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/assets/admin.js"></script>
+  <div class="card" style="margin-top:18px">
+    <p>Catalog synchronization</p>
+    <div id="syncTime">Not synced yet</div>
+    <p id="status" role="status">Ready.</p>
+  </div>
+</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/assets/admin.js"></script>
 </body>
 </html>
