@@ -1,49 +1,38 @@
-const BASE_URL = "https://api.cssx.store";
-
 export async function onRequestGet({ request, env }) {
-  if (!env.CSX_API_KEY) {
-    return Response.json(
-      { error: "Reseller API key is not configured." },
-      { status: 503 }
-    );
-  }
-
-  // Cache the live catalog for five minutes.
-  const cache = caches.default;
-  const cacheKey = new Request(
-    new URL("/api/products", request.url).toString()
-  );
-
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
-
   try {
-    const response = await fetch(`${BASE_URL}/api/v1/products`, {
-      headers: {
-        "X-API-Key": env.CSX_API_KEY,
-        "Accept": "application/json"
-      }
-    });
-
-    if (!response.ok) {
-      return Response.json(
-        { error: "Reseller catalog is temporarily unavailable." },
-        { status: 502 }
-      );
+    if (!env.CSX_API_KEY || !env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) {
+      return Response.json({ error: "Server configuration missing." }, { status: 503 });
     }
 
-    const data = await response.json();
+    const [catalogRes, settingsRes] = await Promise.all([
+      fetch("https://api.cssx.store/api/v1/products", {
+        headers: { "X-API-Key": env.CSX_API_KEY }
+      }),
+      fetch(
+        `${env.SUPABASE_URL}/rest/v1/store_settings?id=eq.true&select=markup_percent`,
+        {
+          headers: {
+            apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+            Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+          }
+        }
+      )
+    ]);
 
-    if (!Array.isArray(data.services)) {
-      return Response.json(
-        { error: "Invalid reseller catalog response." },
-        { status: 502 }
-      );
+    if (!catalogRes.ok || !settingsRes.ok) {
+      return Response.json({ error: "Catalog temporarily unavailable." }, { status: 502 });
     }
 
-    const markup = 1.20;
+    const catalog = await catalogRes.json();
+    const settings = await settingsRes.json();
 
-    const products = data.services.map(service => {
+    if (!Array.isArray(catalog.services)) {
+      return Response.json({ error: "Invalid catalog response." }, { status: 502 });
+    }
+
+    const markup = Number(settings[0]?.markup_percent ?? 20);
+
+    const products = catalog.services.map(service => {
       const cost = Number(service.price);
       const stock = Number(service.stock ?? 0);
 
@@ -53,37 +42,23 @@ export async function onRequestGet({ request, env }) {
         name: service.name,
         description: service.description || "",
         category: service.type || "Digital service",
-        selling_price: Number((cost * markup).toFixed(2)),
+        selling_price: Number((cost * (1 + markup / 100)).toFixed(2)),
         currency: "USD",
         stock_quantity: stock,
         stock_status: stock > 0 ? "In stock" : "Out of stock",
         activation_type: service.manual_activation
           ? "Manual"
-          : service.type === "activation"
-            ? "Auto"
-            : "Standard",
-        requires_activation_email:
-          Boolean(service.requires_activation_email),
+          : service.type === "activation" ? "Auto" : "Standard",
+        requires_activation_email: Boolean(service.requires_activation_email),
         max_quantity: service.max_quantity ?? null
       };
     });
 
-    const result = Response.json(
-      { products, synced_at: new Date().toISOString() },
-      {
-        headers: {
-          "Cache-Control": "public, max-age=300"
-        }
-      }
-    );
-
-    await cache.put(cacheKey, result.clone());
-    return result;
-
-  } catch {
     return Response.json(
-      { error: "Unable to connect to reseller API." },
-      { status: 502 }
+      { products, markup_percent: markup, synced_at: new Date().toISOString() },
+      { headers: { "Cache-Control": "no-store" } }
     );
+  } catch {
+    return Response.json({ error: "Unable to load catalog." }, { status: 502 });
   }
 }
