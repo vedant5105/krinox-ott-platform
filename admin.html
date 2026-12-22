@@ -94,7 +94,41 @@ input{
   h1{font-size:25px}
   .card{padding:18px}
 }
-.new-order-badge{background:#a78bfa;color:#100d1d;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:800;letter-spacing:.08em}.order-list{display:grid;gap:12px;margin-top:14px}.order-card{background:#0f0e18;border:1px solid #39344b;border-radius:13px;padding:16px}.order-heading{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.order-heading span,.order-card .muted{color:#aaa5b9;font-size:13px}.order-card p{margin:10px 0;overflow-wrap:anywhere}.order-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.order-controls select{min-width:140px;flex:1;padding:11px;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:9px}.order-controls button{padding:11px 15px}</style>
+.new-order-badge{background:#a78bfa;color:#100d1d;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:800;letter-spacing:.08em}.order-list{display:grid;gap:12px;margin-top:14px}.order-card{background:#0f0e18;border:1px solid #39344b;border-radius:13px;padding:16px}.order-heading{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.order-heading span,.order-card .muted{color:#aaa5b9;font-size:13px}.order-card p{margin:10px 0;overflow-wrap:anywhere}.order-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.order-controls select{min-width:140px;flex:1;padding:11px;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:9px}.order-controls button{padding:11px 15px}
+/* Mobile-first admin dashboard refinements */
+@media(max-width:600px){
+ body{padding:12px}
+ .wrap{width:100%;min-width:0}
+ header{align-items:flex-start;padding:10px 0 18px}
+ .brand{font-size:19px}
+ #headerActions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #newOrderBadge{grid-column:1/-1;justify-self:start}
+ #headerActions button{width:100%;min-height:44px}
+ h1{font-size:24px;margin:22px 0 8px;line-height:1.2}
+ h2{font-size:18px}
+ .panel{width:100%;max-width:none;margin:28px auto;padding:20px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+ .card{min-width:0;padding:14px;border-radius:13px}
+ .card p{font-size:12px;overflow-wrap:anywhere}
+ .value{font-size:23px}
+ .section{margin-top:14px}
+ .settings-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .settings-row input{width:100%;min-width:0}
+ .settings-row button{grid-column:1/-1;width:100%;min-height:44px}
+ .actions{width:100%}
+ .actions button{flex:1;min-height:44px}
+ .order-card{padding:13px;min-width:0}
+ .order-heading{display:grid;grid-template-columns:1fr;gap:5px}
+ .order-card p{font-size:12px;line-height:1.5}
+ .order-controls{display:grid;grid-template-columns:1fr;gap:9px}
+ .order-controls select,.order-controls button{width:100%;min-width:0;min-height:44px}
+ input,button,select{max-width:100%}
+}
+@media(max-width:360px){
+ .grid{grid-template-columns:1fr}
+ .value{font-size:26px}
+}
+</style>
 </head>
 
 <body>
