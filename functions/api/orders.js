@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
     if(!proof||typeof proof==="string"||proof.size<1||proof.size>5*1024*1024)return Response.json({error:"Upload a payment proof up to 5 MB."},{status:400});
     const types=["image/jpeg","image/png","image/webp","application/pdf"];if(!types.includes(proof.type))return Response.json({error:"Proof must be JPG, PNG, WEBP or PDF."},{status:400});
     if(!productId||productId.length>80||!Number.isInteger(quantity)||quantity<1||quantity>10)return Response.json({error:"Invalid product or quantity."},{status:400});
-    const [catalogRes,settingsRes]=await Promise.all([
+    const [catalogRes,settingsRes,overridesRes]=await Promise.all([
       fetch("https://api.cssx.store/api/v1/products",{headers:{"X-API-Key":env.CSX_API_KEY}}),
       fetch(env.SUPABASE_URL+"/rest/v1/store_settings?id=eq.true&select=markup_percent",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}}),
       fetch(env.SUPABASE_URL+"/rest/v1/product_price_overrides?select=product_id,selling_price",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}})
