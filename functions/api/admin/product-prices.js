@@ -15,15 +15,25 @@ async function isAdmin(request, env) {
 }
 
 async function loadData(env) {
-  const [catalogRes, settingsRes, overridesRes] = await Promise.all([
-    fetch("https://api.cssx.store/api/v1/products", { headers: { "X-API-Key": env.CSX_API_KEY } }),
-    fetch(`${env.SUPABASE_URL}/rest/v1/store_settings?id=eq.true&select=markup_percent`, {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
-    }),
-    fetch(`${env.SUPABASE_URL}/rest/v1/product_price_overrides?select=product_id,selling_price`, {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
-    })
-  ]);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let catalogRes, settingsRes, overridesRes;
+  try {
+    [catalogRes, settingsRes, overridesRes] = await Promise.all([
+      fetch("https://api.cssx.store/api/v1/products", { headers: { "X-API-Key": env.CSX_API_KEY }, signal: controller.signal }),
+      fetch(`${env.SUPABASE_URL}/rest/v1/store_settings?id=eq.true&select=markup_percent`, {
+        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }, signal: controller.signal
+      }),
+      fetch(`${env.SUPABASE_URL}/rest/v1/product_price_overrides?select=product_id,selling_price`, {
+        headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }, signal: controller.signal
+      })
+    ]);
+  } catch (error) {
+    if (error?.name === "AbortError") throw new Error("Product pricing request timed out while contacting CSxStore or Supabase.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!catalogRes.ok || !settingsRes.ok || !overridesRes.ok) throw new Error("Could not load products or pricing settings. Check the product_price_overrides table.");
   const catalog = await catalogRes.json(), settings = await settingsRes.json(), overrides = await overridesRes.json();
   if (!Array.isArray(catalog.services)) throw new Error("Invalid provider catalog.");
