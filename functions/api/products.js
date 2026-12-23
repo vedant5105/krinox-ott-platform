@@ -1,5 +1,5 @@
 export async function onRequestGet({ request, env }) {
-  const cacheKey = new Request(new URL("/api/products?catalog-cache=v3", request.url).toString(), { method: "GET" });
+  const cacheKey = new Request(new URL("/api/products?catalog-cache=v4", request.url).toString(), { method: "GET" });
   const cache = caches.default;
   try {
     const cached = await cache.match(cacheKey);
@@ -42,8 +42,19 @@ export async function onRequestGet({ request, env }) {
     const overridesRes = await fetch(`${env.SUPABASE_URL}/rest/v1/product_price_overrides?select=product_id,selling_price`, {
       headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
     });
-    if (!overridesRes.ok) return Response.json({ error: "Product pricing temporarily unavailable." }, { status: 502 });
-    const overrides = await overridesRes.json();
+    let overrides = [];
+    if (overridesRes.ok) {
+      overrides = await overridesRes.json();
+    } else {
+      const overrideError = await overridesRes.text();
+      // A missing optional overrides table must not take the entire public catalogue offline.
+      // In that case, use the global markup until the table is created.
+      let errorCode = "";
+      try { errorCode = JSON.parse(overrideError).code || ""; } catch {}
+      if (!["42P01", "PGRST205"].includes(errorCode)) {
+        return Response.json({ error: "Product pricing temporarily unavailable. " + (errorCode || "Database request failed.") }, { status: 502, headers: { "Cache-Control": "no-store" } });
+      }
+    }
     const customPrices = new Map(overrides.map(x => [String(x.product_id), Number(x.selling_price)]));
     if (!Array.isArray(catalog.services)) {
       return Response.json({ error: "Invalid catalog response." }, { status: 502 });
