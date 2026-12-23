@@ -17,34 +17,49 @@ async function loadOverview(){
  $("wallet").textContent="$"+Number(d.wallet_balance).toFixed(2);$("totalProducts").textContent=d.total_products;$("availableProducts").textContent=d.available_products;$("outOfStock").textContent=d.out_of_stock;$("markupInput").value=d.markup_percent??20;$("syncTime").textContent="Last refreshed: "+new Date(d.synced_at).toLocaleString();message("Dashboard updated successfully.");
  }catch(e){message(e.message||"Unable to load dashboard.");}
 }
+let orderView="new";
+function renderOrderTabs(activeCount,archivedCount){
+ $("newOrdersTab").textContent="New Orders ("+activeCount+")";
+ $("archiveOrdersTab").textContent="Completed / Cancelled ("+archivedCount+")";
+ $("newOrdersTab").classList.toggle("secondary",orderView!=="new");
+ $("archiveOrdersTab").classList.toggle("secondary",orderView!=="archive");
+ $("archiveHint").classList.toggle("hidden",orderView!=="archive");
+}
 async function loadOrders(){
  const status=$("ordersStatus"),list=$("ordersList");status.textContent="Loading orders...";list.replaceChildren();
- try{const s=await getSession();const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load orders.");
- if(!d.orders.length){status.textContent="No orders yet.";firstOrdersLoad=false;return;}
- const incoming=d.orders.filter(o=>!knownOrderIds.has(String(o.id)));
- if(!firstOrdersLoad&&incoming.length){$("newOrderBadge").classList.remove("hidden");status.textContent="🔔 "+incoming.length+" new order(s) received!";}else{status.textContent="Showing "+d.orders.length+" latest orders.";}
- knownOrderIds=new Set(d.orders.map(o=>String(o.id)));firstOrdersLoad=false;
- for(const o of d.orders){
-  const card=document.createElement("article");card.className="order-card";
-  const h=document.createElement("div");h.className="order-heading";const title=document.createElement("strong");title.textContent=o.order_number||"Order #"+o.id;const date=document.createElement("span");date.textContent=new Date(o.created_at).toLocaleString();h.append(title,date);
-  const detail=document.createElement("p");detail.textContent=o.customer_name+" • "+o.product_name+" • Qty "+o.quantity+" • $"+Number(o.total_amount).toFixed(2);
-  const email=document.createElement("p");email.className="muted";email.textContent=(o.customer_email||"No customer email")+" • WhatsApp: "+(o.customer_whatsapp||"Not provided");
-  const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Reference: "+(o.transaction_id||"Not provided");const proof=document.createElement("p");proof.className="muted";if(o.payment_proof_url){const link=document.createElement("a");link.href=o.payment_proof_url;link.target="_blank";link.rel="noopener";link.textContent="View payment proof ↗";proof.append(link);}else{proof.textContent="No payment proof attached";}
-  const controls=document.createElement("div");controls.className="order-controls";
-  const pay=document.createElement("select");["Pending","Paid","Failed"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Payment: "+v;pay.append(x);});pay.value=o.payment_status;
-  const st=document.createElement("select");["Pending","Processing","Completed","Cancelled"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Order: "+v;st.append(x);});st.value=o.order_status;
-  const save=document.createElement("button");save.type="button";save.textContent="Save";
-  save.addEventListener("click",async()=>{save.disabled=true;try{const ss=await getSession();const rr=await fetch("/api/admin/orders",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ss.access_token},body:JSON.stringify({id:o.id,payment_status:pay.value,order_status:st.value})});const result=await rr.json();if(!rr.ok)throw new Error(result.error||"Update failed.");status.textContent="Order "+(result.order.order_number||result.order.id)+" updated.";}catch(e){status.textContent=e.message||"Update failed.";}finally{save.disabled=false;}});
-  controls.append(pay,st,save);card.append(h,detail,email,payment,proof,controls);list.append(card);
- }
+ try{
+  const s=await getSession();const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load orders.");
+  const all=d.orders||[];
+  const active=all.filter(o=>!["Completed","Cancelled"].includes(o.order_status));
+  const archived=all.filter(o=>["Completed","Cancelled"].includes(o.order_status));
+  const incoming=all.filter(o=>!knownOrderIds.has(String(o.id))&&!["Completed","Cancelled"].includes(o.order_status));
+  if(!firstOrdersLoad&&incoming.length){$("newOrderBadge").classList.remove("hidden");}
+  knownOrderIds=new Set(all.map(o=>String(o.id)));firstOrdersLoad=false;
+  renderOrderTabs(active.length,archived.length);
+  const visible=orderView==="new"?active:archived;
+  status.textContent=visible.length?(orderView==="new"?"Showing active/new orders.":"Showing archived completed and cancelled orders."):(orderView==="new"?"No new or processing orders.":"No completed or cancelled orders yet.");
+  for(const o of visible){
+   const card=document.createElement("article");card.className="order-card";
+   const h=document.createElement("div");h.className="order-heading";const title=document.createElement("strong");title.textContent=o.order_number||"Order #"+o.id;const date=document.createElement("span");date.textContent=new Date(o.created_at).toLocaleString();h.append(title,date);
+   const detail=document.createElement("p");detail.textContent=(o.customer_name||"Customer")+" • "+(o.product_name||"Product")+" • Qty "+o.quantity+" • $"+Number(o.total_amount||0).toFixed(2);
+   const email=document.createElement("p");email.className="muted";email.textContent=(o.customer_email||"No customer email")+" • WhatsApp: "+(o.customer_whatsapp||"Not provided");
+   const payment=document.createElement("p");payment.className="muted";payment.textContent="Payment: "+(o.payment_method||"Not specified")+" • Reference: "+(o.transaction_id||"Not provided");
+   const proof=document.createElement("p");proof.className="muted";if(o.payment_proof_url){const link=document.createElement("a");link.href=o.payment_proof_url;link.target="_blank";link.rel="noopener";link.textContent="View payment proof ↗";proof.append(link);}else{proof.textContent="No payment proof attached";}
+   const controls=document.createElement("div");controls.className="order-controls";
+   const pay=document.createElement("select");["Pending","Paid","Failed"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Payment: "+v;pay.append(x);});pay.value=o.payment_status;
+   const st=document.createElement("select");["Pending","Processing","Completed","Cancelled"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent="Order: "+v;st.append(x);});st.value=o.order_status;
+   const save=document.createElement("button");save.type="button";save.textContent="Save";
+   save.addEventListener("click",async()=>{save.disabled=true;try{const ss=await getSession();const rr=await fetch("/api/admin/orders",{method:"PATCH",headers:{"Content-Type":"application/json",Authorization:"Bearer "+ss.access_token},body:JSON.stringify({id:o.id,payment_status:pay.value,order_status:st.value})});const result=await rr.json();if(!rr.ok)throw new Error(result.error||"Update failed.");status.textContent="Order "+(result.order.order_number||result.order.id)+" updated.";await loadOrders();}catch(e){status.textContent=e.message||"Update failed.";}finally{save.disabled=false;}});
+   controls.append(pay,st,save);card.append(h,detail,email,payment,proof,controls);list.append(card);
+  }
  }catch(e){status.textContent=e.message||"Could not load orders.";}
 }
 $("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
 $("refreshButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("syncButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});
-setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
-setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+$("newOrdersTab").addEventListener("click",()=>{orderView="new";loadOrders();});
+$("archiveOrdersTab").addEventListener("click",()=>{orderView="archive";loadOrders();});
 setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
