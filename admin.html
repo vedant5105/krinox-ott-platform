@@ -261,10 +261,15 @@ input{
 
   <section class="card section">
     <h2>Order Management</h2>
-    <p class="muted">Review customer orders and update payment and fulfilment statuses.</p>
-    <button class="secondary" id="ordersRefreshButton" type="button">Refresh Orders</button>
+    <p class="muted">New orders stay here. Completed and cancelled orders are kept separately and shown only when you open that section.</p>
+    <div class="actions" style="margin:14px 0">
+      <button id="newOrdersTab" type="button">New Orders</button>
+      <button class="secondary" id="archiveOrdersTab" type="button">Completed / Cancelled</button>
+      <button class="secondary" id="ordersRefreshButton" type="button">↻ Refresh</button>
+    </div>
     <div class="status" id="ordersStatus" role="status">Loading orders...</div>
     <div class="order-list" id="ordersList"></div>
+    <div class="muted hidden" id="archiveHint" style="margin-top:12px;font-size:12px">Archived orders are hidden from New Orders. Open this tab whenever you need to review them.</div>
   </section>
 
 </section>
