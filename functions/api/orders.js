@@ -16,14 +16,18 @@ export async function onRequestPost({ request, env }) {
     if(!productId||productId.length>80||!Number.isInteger(quantity)||quantity<1||quantity>10)return Response.json({error:"Invalid product or quantity."},{status:400});
     const [catalogRes,settingsRes]=await Promise.all([
       fetch("https://api.cssx.store/api/v1/products",{headers:{"X-API-Key":env.CSX_API_KEY}}),
-      fetch(env.SUPABASE_URL+"/rest/v1/store_settings?id=eq.true&select=markup_percent",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}})
+      fetch(env.SUPABASE_URL+"/rest/v1/store_settings?id=eq.true&select=markup_percent",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}}),
+      fetch(env.SUPABASE_URL+"/rest/v1/product_price_overrides?select=product_id,selling_price",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY}})
     ]);
-    if(!catalogRes.ok||!settingsRes.ok)return Response.json({error:"Could not verify current price and stock."},{status:502});
-    const catalog=await catalogRes.json(),settings=await settingsRes.json(),service=catalog.services?.find(x=>String(x.service_id)===productId);
+    if(!catalogRes.ok||!settingsRes.ok||!overridesRes.ok)return Response.json({error:"Could not verify current price and stock."},{status:502});
+    const catalog=await catalogRes.json(),settings=await settingsRes.json(),overrides=await overridesRes.json(),service=catalog.services?.find(x=>String(x.service_id)===productId);
     if(!service)return Response.json({error:"Product is no longer available."},{status:409});
     const cost=Number(service.price),stock=Number(service.stock??0),markup=Number(settings[0]?.markup_percent??20),maxQty=Math.min(10,Number(service.max_quantity??10));
     if(!Number.isFinite(cost)||cost<0||stock<quantity||quantity>maxQty)return Response.json({error:"Insufficient stock or quantity exceeds the product limit."},{status:409});
-    const total=Number((Number((cost*(1+markup/100)).toFixed(2))*quantity).toFixed(2));
+    const custom=overrides.find(x=>String(x.product_id)===productId);
+    const unitPrice=custom?Number(custom.selling_price):Number((cost*(1+markup/100)).toFixed(2));
+    if(!Number.isFinite(unitPrice)||unitPrice<cost)return Response.json({error:"Product price configuration is invalid."},{status:500});
+    const total=Number((unitPrice*quantity).toFixed(2));
     const orderNumber="KX-"+crypto.randomUUID().replace(/-/g,"").slice(0,12).toUpperCase();
     const ext=proof.type==="application/pdf"?"pdf":proof.type==="image/png"?"png":proof.type==="image/webp"?"webp":"jpg";
     const proofPath=orderNumber+"/"+crypto.randomUUID()+"."+ext;
