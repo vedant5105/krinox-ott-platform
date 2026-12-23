@@ -239,6 +239,21 @@ input{
     <div class="status" id="markupStatus" role="status"></div>
   </div>
 
+  <!-- INDIVIDUAL PRODUCT PRICING -->
+  <div class="card section">
+    <h2>Individual Product Pricing</h2>
+    <p class="muted">Choose one product and set its own selling price in USD. This overrides the global markup for that product only.</p>
+    <div class="settings-row" style="margin-top:14px">
+      <select id="priceProduct" aria-label="Choose product" style="flex:1;min-width:220px;padding:14px;background:#0d0c15;color:white;border:1px solid #39344b;border-radius:10px">
+        <option value="">Loading products...</option>
+      </select>
+      <input id="productPriceInput" type="number" min="0" step="0.01" placeholder="Selling price (USD)" aria-label="Selling price in USD">
+      <button id="saveProductPrice" type="button">Save Product Price</button>
+      <button id="resetProductPrice" class="secondary" type="button">Use Global Markup</button>
+    </div>
+    <div class="status" id="productPriceInfo" role="status">Loading individual prices...</div>
+  </div>
+
   <!-- SYNC STATUS -->
   <div class="card section">
     <h2>Catalog Synchronization</h2>
