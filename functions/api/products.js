@@ -1,5 +1,5 @@
 export async function onRequestGet({ request, env }) {
-  const cacheKey = new Request(new URL("/api/products?catalog-cache=v1", request.url).toString(), { method: "GET" });
+  const cacheKey = new Request(new URL("/api/products?catalog-cache=v2", request.url).toString(), { method: "GET" });
   const cache = caches.default;
   try {
     const cached = await cache.match(cacheKey);
@@ -39,6 +39,12 @@ export async function onRequestGet({ request, env }) {
 
     const catalog = await catalogRes.json();
     const settings = await settingsRes.json();
+    const overridesRes = await fetch(`${env.SUPABASE_URL}/rest/v1/product_price_overrides?select=product_id,selling_price`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }
+    });
+    if (!overridesRes.ok) return Response.json({ error: "Product pricing temporarily unavailable." }, { status: 502 });
+    const overrides = await overridesRes.json();
+    const customPrices = new Map(overrides.map(x => [String(x.product_id), Number(x.selling_price)]));
     if (!Array.isArray(catalog.services)) {
       return Response.json({ error: "Invalid catalog response." }, { status: 502 });
     }
@@ -53,7 +59,7 @@ export async function onRequestGet({ request, env }) {
         name: service.name,
         description: service.description || "",
         category: service.type || "Digital service",
-        selling_price: Number((cost * (1 + markup / 100)).toFixed(2)),
+        selling_price: customPrices.has(String(service.service_id)) ? customPrices.get(String(service.service_id)) : Number((cost * (1 + markup / 100)).toFixed(2)),
         currency: "USD",
         stock_quantity: stock,
         stock_status: stock > 0 ? "In stock" : "Out of stock",
