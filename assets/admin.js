@@ -52,7 +52,7 @@ async function saveIndividualPrice(reset=false){
  finally{button.disabled=false;}
 }
 
-let knownOrderIds=new Set(), firstOrdersLoad=true;
+let knownOrderIds=new Set(), firstOrdersLoad=true, cachedOrders=[];
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;
@@ -78,7 +78,7 @@ async function loadOrders(){
  const status=$("ordersStatus"),list=$("ordersList");status.textContent="Loading orders...";list.replaceChildren();
  try{
   const s=await getSession();const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load orders.");
-  const all=d.orders||[];
+  const all=d.orders||[];cachedOrders=all;
   const active=all.filter(o=>!["Completed","Cancelled"].includes(o.order_status));
   const archived=all.filter(o=>["Completed","Cancelled"].includes(o.order_status));
   const incoming=all.filter(o=>!knownOrderIds.has(String(o.id))&&!["Completed","Cancelled"].includes(o.order_status));
@@ -112,7 +112,17 @@ $("syncButton").addEventListener("click",async()=>{await loadOverview();await lo
 $("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});
 $("newOrdersTab").addEventListener("click",()=>{orderView="new";loadOrders();});
 $("archiveOrdersTab").addEventListener("click",()=>{orderView="archive";loadOrders();});
-setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
+
+$("exportOrdersButton")?.addEventListener("click",()=>{
+ if(!cachedOrders.length){$("ordersStatus").textContent="There are no loaded orders to export.";return;}
+ const columns=["order_number","created_at","customer_name","customer_email","customer_whatsapp","product_name","quantity","total_amount","payment_method","transaction_id","payment_status","order_status"];
+ const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const csv=[columns.join(","),...cachedOrders.map(o=>columns.map(k=>quote(o[k])).join(","))].join("\r\n");
+ const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="krinox-orders-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+ $("ordersStatus").textContent="Exported "+cachedOrders.length+" orders to CSV.";
+});
+\nsetInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
 async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(e){message(e.message||"Unable to verify admin.");}}start();
