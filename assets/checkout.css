@@ -34,3 +34,24 @@ input,select,button{max-width:100%;min-width:0}
 footer .wrap{padding-left:14px;padding-right:14px}
 @media(min-width:390px) and (max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product-card{display:flex;gap:7px;padding:12px}.product-symbol{width:100%;height:58px}.product-category{margin-top:2px}.product-card h3{font-size:13px}.product-description{min-height:42px}.product-bottom{display:grid;grid-template-columns:1fr;align-items:stretch}.order-product{width:100%}}
 @media(max-width:350px){header nav{gap:7px}header nav .nav-link{font-size:10px}.nav-cta{padding:7px 9px!important}.actions .btn{padding:10px 13px;font-size:12px}}
+
+
+/* Premium live catalog loading state */
+.catalog-loading{grid-column:1/-1;position:relative;overflow:hidden;min-height:190px;padding:25px 20px;border:1px solid rgba(160,112,255,.28);border-radius:20px;background:linear-gradient(135deg,rgba(120,75,210,.13),rgba(25,22,43,.88) 58%,rgba(220,70,160,.08));display:flex;flex-direction:column;justify-content:center;gap:18px}
+.catalog-loading:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.045) 45%,transparent 70%);transform:translateX(-100%);animation:catalogShimmer 2.2s ease-in-out infinite;pointer-events:none}
+.catalog-loading-top{display:flex;align-items:center;gap:15px;position:relative}
+.catalog-loading-top strong{display:block;color:var(--text);font-size:15px;letter-spacing:-.02em}
+.catalog-loading-top p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.catalog-orbit{width:42px;height:42px;flex:0 0 42px;border:2px solid rgba(170,125,255,.22);border-top-color:#b58aff;border-right-color:#e879cf;border-radius:50%;display:grid;place-items:center;animation:catalogSpin 1.15s linear infinite}
+.catalog-orbit span{width:9px;height:9px;border-radius:50%;background:#d7b8ff;box-shadow:0 0 14px #b58aff}
+.catalog-skeleton{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.catalog-skeleton i{height:38px;border-radius:9px;background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(181,138,255,.14),rgba(255,255,255,.045));background-size:200% 100%;animation:catalogPulse 1.5s ease-in-out infinite}
+.catalog-skeleton i:nth-child(2){animation-delay:.18s}.catalog-skeleton i:nth-child(3){animation-delay:.36s}
+.catalog-loading small{position:relative;color:var(--muted);font-size:10px;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:7px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#55d6a3;box-shadow:0 0 10px rgba(85,214,163,.8);animation:livePulse 1.4s ease-out infinite}
+@keyframes catalogSpin{to{transform:rotate(360deg)}}
+@keyframes catalogShimmer{to{transform:translateX(100%)}}
+@keyframes catalogPulse{50%{opacity:.55;background-position:100% 0}}
+@keyframes livePulse{50%{opacity:.45;box-shadow:0 0 2px rgba(85,214,163,.2)}}
+@media(prefers-reduced-motion:reduce){.catalog-orbit,.catalog-loading:before,.catalog-skeleton i,.live-dot{animation:none}}
+@media(max-width:360px){.catalog-loading{padding:20px 15px}.catalog-loading-top p{font-size:11px}}
