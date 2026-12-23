@@ -8,16 +8,25 @@ async function loadProductPrices(){
  const info=$("productPriceInfo"),select=$("priceProduct");
  if(!info||!select)return;
  info.textContent="Loading live product prices...";
+ select.disabled=true;
  try{
   const s=await getSession();
-  const r=await fetch("/api/admin/product-prices",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load product prices.");
-  adminProducts=d.products||[];
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
+  let r;
+  try{r=await fetch("/api/admin/product-prices",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store",signal:controller.signal});}
+  finally{clearTimeout(timer);}
+  const raw=await r.text();
+  let d;try{d=JSON.parse(raw);}catch{throw new Error("Pricing API returned an invalid response (HTTP "+r.status+").");}
+  if(!r.ok)throw new Error(d.details||d.error||"Could not load product prices (HTTP "+r.status+").");
+  adminProducts=Array.isArray(d.products)?d.products:[];
   select.replaceChildren();
   for(const p of adminProducts){const option=document.createElement("option");option.value=p.id;option.textContent=p.name+" (ID "+p.id+")";select.append(option);}
-  if(!adminProducts.length){info.textContent="No products found.";return;}
+  if(!adminProducts.length){info.textContent="No products returned by CSxStore. Check the provider catalog/API key.";return;}
   showSelectedProductPrice();
- }catch(e){info.textContent=e.message||"Could not load product prices.";}
+ }catch(e){
+  info.textContent=e.name==="AbortError"?"Request timed out. The provider or server is taking too long. Tap Refresh and try again.":(e.message||"Could not load product prices.");
+ }finally{select.disabled=false;}
 }
 function showSelectedProductPrice(){
  const p=adminProducts.find(x=>x.id===$("priceProduct").value);
