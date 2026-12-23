@@ -1,5 +1,5 @@
 export async function onRequestGet({ request, env }) {
-  const cacheKey = new Request(new URL("/api/products?catalog-cache=v2", request.url).toString(), { method: "GET" });
+  const cacheKey = new Request(new URL("/api/products?catalog-cache=v3", request.url).toString(), { method: "GET" });
   const cache = caches.default;
   try {
     const cached = await cache.match(cacheKey);
