@@ -3,6 +3,46 @@ const SUPABASE_KEY = "sb_publishable_Gs-7dQ5_D6rFzh36QIWhUA_eQQXkrlR";
 const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 function message(t){$("status").textContent=t;}
+let adminProducts=[];
+async function loadProductPrices(){
+ const info=$("productPriceInfo"),select=$("priceProduct");
+ if(!info||!select)return;
+ info.textContent="Loading live product prices...";
+ try{
+  const s=await getSession();
+  const r=await fetch("/api/admin/product-prices",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load product prices.");
+  adminProducts=d.products||[];
+  select.replaceChildren();
+  for(const p of adminProducts){const option=document.createElement("option");option.value=p.id;option.textContent=p.name+" (ID "+p.id+")";select.append(option);}
+  if(!adminProducts.length){info.textContent="No products found.";return;}
+  showSelectedProductPrice();
+ }catch(e){info.textContent=e.message||"Could not load product prices.";}
+}
+function showSelectedProductPrice(){
+ const p=adminProducts.find(x=>x.id===$("priceProduct").value);
+ if(!p)return;
+ $("productPriceInput").value=Number(p.selling_price).toFixed(2);
+ $("productPriceInfo").textContent="Provider cost: $"+Number(p.provider_cost).toFixed(2)+" | Global markup price: $"+Number(p.default_price).toFixed(2)+" | Current selling price: $"+Number(p.selling_price).toFixed(2)+(p.custom_price===null?" | Using global markup":" | Custom price active");
+}
+async function saveIndividualPrice(reset=false){
+ const button=reset?$("resetProductPrice"):$("saveProductPrice"),info=$("productPriceInfo"),id=$("priceProduct").value;
+ if(!id){info.textContent="Select a product first.";return;}
+ const p=adminProducts.find(x=>x.id===id);
+ if(!p){info.textContent="Selected product not found. Refresh the list.";return;}
+ const price=Number($("productPriceInput").value);
+ if(!reset&&(!Number.isFinite(price)||price<p.provider_cost)){info.textContent="Selling price must be at least the provider cost ($"+Number(p.provider_cost).toFixed(2)+").";return;}
+ button.disabled=true;info.textContent=reset?"Restoring global markup...":"Saving product price...";
+ try{
+  const s=await getSession();
+  const r=await fetch("/api/admin/product-prices",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify(reset?{product_id:id,reset:true}:{product_id:id,selling_price:price})});
+  const d=await r.json();if(!r.ok)throw new Error(d.details||d.error||"Could not update price.");
+  await loadProductPrices();
+  info.textContent=reset?"Global markup restored for this product.":"Custom selling price saved for this product.";
+ }catch(e){info.textContent=e.message||"Price update failed.";}
+ finally{button.disabled=false;}
+}
+
 let knownOrderIds=new Set(), firstOrdersLoad=true;
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
@@ -54,13 +94,13 @@ async function loadOrders(){
   }
  }catch(e){status.textContent=e.message||"Could not load orders.";}
 }
-$("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
+$("priceProduct")?.addEventListener("change",showSelectedProductPrice);\n$("saveProductPrice")?.addEventListener("click",()=>saveIndividualPrice(false));\n$("resetProductPrice")?.addEventListener("click",()=>saveIndividualPrice(true));\n$("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();await loadProductPrices();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
 $("refreshButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("syncButton").addEventListener("click",async()=>{await loadOverview();await loadOrders();});
 $("ordersRefreshButton").addEventListener("click",async()=>{await loadOrders();$("newOrderBadge").classList.add("hidden");});
 $("newOrdersTab").addEventListener("click",()=>{orderView="new";loadOrders();});
 $("archiveOrdersTab").addEventListener("click",()=>{orderView="archive";loadOrders();});
 setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
 async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();}}catch(e){message(e.message||"Unable to verify admin.");}}start();
