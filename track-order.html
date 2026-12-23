@@ -40,5 +40,5 @@ $('trackForm').addEventListener('submit',async e=>{
  finally{btn.disabled=false;btn.innerHTML='Check order status <b>→</b>';}
 });
 $('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
-$('year').textContent=new Date().getFullYear();
+const orderParam=new URLSearchParams(location.search).get('order');if(orderParam)$('orderNumber').value=orderParam;$('year').textContent=new Date().getFullYear();
 </script></body></html>
