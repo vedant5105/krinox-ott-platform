@@ -283,7 +283,7 @@ input{
       <button class="secondary" id="ordersRefreshButton" type="button">↻ Refresh</button><button class="secondary" id="exportOrdersButton" type="button">Export CSV ↓</button>
     </div>
     <div class="status" id="ordersStatus" role="status">Loading orders...</div>
-    <div class="order-list" id="ordersList"></div>
+    <div class="grid" style="margin-top:14px"><div class="card"><p>Orders loaded</p><div class="value" id="ordersLoaded">—</div><p>Latest 200 orders</p></div><div class="card"><p>Recorded order value</p><div class="value" id="ordersValue">—</div><p>Latest 200 orders · USD, includes pending</p></div></div><div class="order-list" id="ordersList"></div>
     <div class="muted hidden" id="archiveHint" style="margin-top:12px;font-size:12px">Archived orders are hidden from New Orders. Open this tab whenever you need to review them.</div>
   </section>
 
