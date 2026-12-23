@@ -78,7 +78,7 @@ async function loadOrders(){
  const status=$("ordersStatus"),list=$("ordersList");status.textContent="Loading orders...";list.replaceChildren();
  try{
   const s=await getSession();const r=await fetch("/api/admin/orders",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load orders.");
-  const all=d.orders||[];cachedOrders=all;
+  const all=d.orders||[];cachedOrders=all; if($("ordersLoaded"))$("ordersLoaded").textContent=all.length; if($("ordersValue"))$("ordersValue").textContent="$"+all.reduce((sum,o)=>sum+Number(o.total_amount||0),0).toFixed(2);
   const active=all.filter(o=>!["Completed","Cancelled"].includes(o.order_status));
   const archived=all.filter(o=>["Completed","Cancelled"].includes(o.order_status));
   const incoming=all.filter(o=>!knownOrderIds.has(String(o.id))&&!["Completed","Cancelled"].includes(o.order_status));
