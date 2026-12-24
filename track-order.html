@@ -11,6 +11,7 @@
 </div>
 <button class="primary full" id="trackButton" type="submit">Check order status <b>→</b></button>
 <p id="trackMessage" class="status-message" role="status"></p>
+<div class="notification-row"><button type="button" id="enableOrderNotifications" class="secondary">Enable browser notifications</button><span id="liveStatus" class="muted" aria-live="polite">Live updates check every 15 seconds after tracking.</span></div>
 <div id="orderResult" class="tracking-result hidden" aria-live="polite"></div>
 </form>
 <p class="muted" style="text-align:center;margin-top:20px">Can't find your order? <a href="https://wa.me/77750329645" target="_blank" rel="noopener" style="color:#c4b4ff">Contact support ↗</a></p>
@@ -21,7 +22,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function prettyDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString();}
 function statusLabel(value){return ({Pending:'Pending',Processing:'Processing',Completed:'Completed',Cancelled:'Cancelled',Paid:'Paid',Failed:'Failed'})[value]||value||'Pending';}
-function resultCard(o){
+let trackedOrder=null, trackingTimer=null;\nfunction orderFingerprint(o){return [o.payment_status,o.order_status,o.updated_at].join('|');}\nfunction notifyOrder(title,body){if('Notification' in window&&Notification.permission==='granted'&&document.hidden){new Notification(title,{body,tag:'krinox-order-'+(trackedOrder?.order_number||'status')});}}\nfunction renderTrackedOrder(o,notify=false){const changed=trackedOrder&&orderFingerprint(trackedOrder)!==orderFingerprint(o);trackedOrder=o;$('orderResult').innerHTML=resultCard(o);$('orderResult').classList.remove('hidden');$('liveStatus').textContent='Live updates active · Last checked '+new Date().toLocaleTimeString();if(notify&&changed){const text='Payment: '+statusLabel(o.payment_status)+' · Order: '+statusLabel(o.order_status);$('trackMessage').textContent='Order status updated. '+text;notifyOrder('KRIINOX order update',text);}}\nasync function refreshTrackedOrder(notify=true){if(!trackedOrder)return;try{const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({order_number:$('orderNumber').value.trim(),email:$('email').value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to refresh order.');renderTrackedOrder(data.order,notify);}catch(err){$('liveStatus').textContent='Live update paused: '+(err.message||'retrying soon');}}\nfunction resultCard(o){
  const steps=[['Pending','Order placed'],['Processing','Processing'],['Completed','Completed']];
  const current=o.order_status;
  const done=current==='Completed'?3:current==='Processing'?2:1;
@@ -35,10 +36,10 @@ $('trackForm').addEventListener('submit',async e=>{
  try{
   const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_number:$('orderNumber').value.trim(),email:$('email').value.trim()})});
   const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to find this order.');
-  box.innerHTML=resultCard(data.order);box.classList.remove('hidden');
+  trackedOrder=null;renderTrackedOrder(data.order,false);if(trackingTimer)clearInterval(trackingTimer);trackingTimer=setInterval(()=>refreshTrackedOrder(true),15000);msg.textContent='Order found. Status will refresh automatically.';
  }catch(err){msg.textContent=err.message||'Tracking is temporarily unavailable.';}
  finally{btn.disabled=false;btn.innerHTML='Check order status <b>→</b>';}
 });
-$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
+$('enableOrderNotifications').addEventListener('click',async()=>{if(!('Notification' in window)){$('liveStatus').textContent='Browser notifications are not supported on this device.';return;}const permission=await Notification.requestPermission();$('liveStatus').textContent=permission==='granted'?'Notifications enabled. Keep this page open for live updates.':'Notifications were not enabled; live updates still appear on this page.';});\n$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
 const orderParam=new URLSearchParams(location.search).get('order');if(orderParam)$('orderNumber').value=orderParam;$('year').textContent=new Date().getFullYear();
 </script></body></html>
