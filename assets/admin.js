@@ -52,7 +52,7 @@ async function saveIndividualPrice(reset=false){
  finally{button.disabled=false;}
 }
 
-let knownOrderIds=new Set(), firstOrdersLoad=true, cachedOrders=[];
+let knownOrderIds=new Set(), firstOrdersLoad=true, cachedOrders=[], previousOrderStates=new Map();\nfunction adminNotify(title,body){if("Notification" in window&&Notification.permission==="granted"){new Notification(title,{body,tag:"krinox-admin-alert"});}}
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;
@@ -103,7 +103,7 @@ async function loadOrders(){
   }
  }catch(e){status.textContent=e.message||"Could not load orders.";}
 }
-$("priceProduct")?.addEventListener("change",showSelectedProductPrice);
+$("enableAdminNotifications")?.addEventListener("click",async()=>{if(!("Notification" in window)){message("Browser notifications are not supported on this device.");return;}const permission=await Notification.requestPermission();message(permission==="granted"?"Admin browser alerts enabled. Keep this dashboard open.":"Notifications were not enabled. The dashboard will still refresh every 15 seconds.");});\n$("priceProduct")?.addEventListener("change",showSelectedProductPrice);
 $("saveProductPrice")?.addEventListener("click",()=>saveIndividualPrice(false));
 $("resetProductPrice")?.addEventListener("click",()=>saveIndividualPrice(true));
 $("saveMarkupButton").addEventListener("click",async()=>{const b=$("saveMarkupButton"),out=$("markupStatus"),n=Number($("markupInput").value);if(!Number.isFinite(n)||n<0||n>100){out.textContent="Enter a value between 0 and 100.";return;}b.disabled=true;out.textContent="Saving markup...";try{const s=await getSession();const r=await fetch("/api/admin/settings",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+s.access_token},body:JSON.stringify({markup_percent:n})});const d=await r.json();if(!r.ok||d.success!==true)throw new Error(d.details||d.error||"Could not save markup.");out.textContent="Saved successfully: "+d.markup_percent+"%";await loadOverview();await loadProductPrices();}catch(e){out.textContent=e.message||"Save failed.";}finally{b.disabled=false;}});
