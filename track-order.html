@@ -22,24 +22,51 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function prettyDate(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleString();}
 function statusLabel(value){return ({Pending:'Pending',Processing:'Processing',Completed:'Completed',Cancelled:'Cancelled',Paid:'Paid',Failed:'Failed'})[value]||value||'Pending';}
-let trackedOrder=null, trackingTimer=null;\nfunction orderFingerprint(o){return [o.payment_status,o.order_status,o.updated_at].join('|');}\nfunction notifyOrder(title,body){if('Notification' in window&&Notification.permission==='granted'&&document.hidden){new Notification(title,{body,tag:'krinox-order-'+(trackedOrder?.order_number||'status')});}}\nfunction renderTrackedOrder(o,notify=false){const changed=trackedOrder&&orderFingerprint(trackedOrder)!==orderFingerprint(o);trackedOrder=o;$('orderResult').innerHTML=resultCard(o);$('orderResult').classList.remove('hidden');$('liveStatus').textContent='Live updates active · Last checked '+new Date().toLocaleTimeString();if(notify&&changed){const text='Payment: '+statusLabel(o.payment_status)+' · Order: '+statusLabel(o.order_status);$('trackMessage').textContent='Order status updated. '+text;notifyOrder('KRIINOX order update',text);}}\nasync function refreshTrackedOrder(notify=true){if(!trackedOrder)return;try{const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({order_number:$('orderNumber').value.trim(),email:$('email').value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to refresh order.');renderTrackedOrder(data.order,notify);}catch(err){$('liveStatus').textContent='Live update paused: '+(err.message||'retrying soon');}}\nfunction resultCard(o){
+function resultCard(o){
  const steps=[['Pending','Order placed'],['Processing','Processing'],['Completed','Completed']];
- const current=o.order_status;
- const done=current==='Completed'?3:current==='Processing'?2:1;
+ const current=o.order_status,done=current==='Completed'?3:current==='Processing'?2:1;
  const timeline=steps.map((s,i)=>'<div class="track-step '+(i<done?'done':'')+'"><span class="track-dot">'+(i<done?'✓':String(i+1))+'</span><div><b>'+s[1]+'</b><small>'+(i===0?'We received your order':i===1?'Your order is being worked on':'Your order is marked complete')+'</small></div></div>').join('');
  return '<div class="tracking-order"><div class="tracking-head"><div><small>ORDER NUMBER</small><strong>'+esc(o.order_number)+'</strong></div><span class="track-badge">'+esc(statusLabel(current))+'</span></div><div class="tracking-info"><div><small>Service</small><b>'+esc(o.product_name)+'</b></div><div><small>Quantity</small><b>'+esc(o.quantity)+'</b></div><div><small>Order total</small><b>$'+Number(o.total_amount||0).toFixed(2)+' USD</b></div><div><small>Payment status</small><b>'+esc(statusLabel(o.payment_status))+'</b></div><div><small>Placed</small><b>'+esc(prettyDate(o.created_at))+'</b></div><div><small>Last updated</small><b>'+esc(prettyDate(o.updated_at))+'</b></div></div><h3>Order progress</h3><div class="track-timeline">'+timeline+'</div><p class="track-note">'+(o.payment_status==='Pending'?'Your payment is awaiting manual verification.':o.payment_status==='Paid'?'Your payment has been marked as verified.':'Payment status: '+esc(o.payment_status)+'.')+'</p></div>';
+}
+let trackingCredentials=null,lastOrder=null,pollTimer=null,checking=false;
+async function fetchOrder(credentials){
+ const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify(credentials)});
+ const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to find this order.');return data.order;
+}
+function announceChange(previous,current){
+ const changed=[];
+ if(previous.order_status!==current.order_status)changed.push('Order status: '+statusLabel(current.order_status));
+ if(previous.payment_status!==current.payment_status)changed.push('Payment status: '+statusLabel(current.payment_status));
+ if(!changed.length)return;
+ $('trackMessage').textContent='Update received — '+changed.join(' · ');
+ if('Notification' in window&&Notification.permission==='granted'){
+  try{new Notification('KRIINOX order update',{body:changed.join(' · ')});}catch{}
+ }
+}
+async function refreshTrackedOrder(){
+ if(!trackingCredentials||checking)return;
+ checking=true;
+ try{
+  const current=await fetchOrder(trackingCredentials);
+  if(lastOrder)announceChange(lastOrder,current);
+  lastOrder=current;$('orderResult').innerHTML=resultCard(current);$('orderResult').classList.remove('hidden');
+ }catch(err){$('trackMessage').textContent='Live refresh paused: '+(err.message||'Please check again.');}
+ finally{checking=false;}
 }
 $('trackForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!$('trackForm').reportValidity())return;
  const btn=$('trackButton'),msg=$('trackMessage'),box=$('orderResult');
  btn.disabled=true;btn.textContent='Checking…';msg.textContent='';box.classList.add('hidden');box.innerHTML='';
+ trackingCredentials={order_number:$('orderNumber').value.trim(),email:$('email').value.trim()};
  try{
-  const r=await fetch('/api/track-order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order_number:$('orderNumber').value.trim(),email:$('email').value.trim()})});
-  const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to find this order.');
-  trackedOrder=null;renderTrackedOrder(data.order,false);if(trackingTimer)clearInterval(trackingTimer);trackingTimer=setInterval(()=>refreshTrackedOrder(true),15000);msg.textContent='Order found. Status will refresh automatically.';
- }catch(err){msg.textContent=err.message||'Tracking is temporarily unavailable.';}
+  const order=await fetchOrder(trackingCredentials);lastOrder=order;
+  box.innerHTML=resultCard(order);box.classList.remove('hidden');
+  msg.textContent='Live updates are on. This page checks for changes every 15 seconds.';
+  if(pollTimer)clearInterval(pollTimer);
+  pollTimer=setInterval(refreshTrackedOrder,15000);
+ }catch(err){trackingCredentials=null;lastOrder=null;msg.textContent=err.message||'Tracking is temporarily unavailable.';}
  finally{btn.disabled=false;btn.innerHTML='Check order status <b>→</b>';}
 });
-$('enableOrderNotifications').addEventListener('click',async()=>{if(!('Notification' in window)){$('liveStatus').textContent='Browser notifications are not supported on this device.';return;}const permission=await Notification.requestPermission();$('liveStatus').textContent=permission==='granted'?'Notifications enabled. Keep this page open for live updates.':'Notifications were not enabled; live updates still appear on this page.';});\n$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
+$('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
 const orderParam=new URLSearchParams(location.search).get('order');if(orderParam)$('orderNumber').value=orderParam;$('year').textContent=new Date().getFullYear();
 </script></body></html>
