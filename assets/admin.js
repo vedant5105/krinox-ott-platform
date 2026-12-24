@@ -52,8 +52,13 @@ async function saveIndividualPrice(reset=false){
  finally{button.disabled=false;}
 }
 
-let knownOrderIds=new Set(), firstOrdersLoad=true, cachedOrders=[], previousOrderStates=new Map();
-function adminNotify(title,body){if("Notification" in window&&Notification.permission==="granted"){new Notification(title,{body,tag:"krinox-admin-alert"});}}
+let knownOrderIds=new Set(), knownOrderStates=new Map(), firstOrdersLoad=true, cachedOrders=[];
+function adminNotify(title,body){
+ let toast=document.getElementById("orderLiveToast");
+ if(!toast){toast=document.createElement("div");toast.id="orderLiveToast";toast.setAttribute("role","status");toast.style.cssText="position:fixed;z-index:9999;left:50%;bottom:18px;transform:translateX(-50%);width:min(92vw,420px);padding:14px 16px;border:1px solid #8b70d8;border-radius:13px;background:#211b35;color:#fff;box-shadow:0 12px 40px #0009;font:600 14px/1.45 Arial;";document.body.append(toast);}
+ toast.textContent=title+" — "+body;toast.style.display="block";clearTimeout(adminNotify.timer);adminNotify.timer=setTimeout(()=>toast.style.display="none",6500);
+ if("Notification" in window&&Notification.permission==="granted"){try{new Notification(title,{body,tag:"krinox-admin-alert"});}catch{}}
+}
 async function getSession(){const {data,error}=await client.auth.getSession();if(error)throw error;if(!data.session)throw new Error("Please sign in again.");return data.session;}
 async function checkAdmin(){
  const {data:{session},error}=await client.auth.getSession();if(error)throw error;
