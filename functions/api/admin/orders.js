@@ -49,7 +49,7 @@ export async function onRequestPatch({ request, env }) {
     if(!r.ok)return Response.json({error:"Could not update order.",details:await r.text()},{status:502});
     let rows=await r.json();if(!rows.length)return Response.json({error:"Order not found."},{status:404});
     let order=rows[0],fulfillment=null;
-    if(b.payment_status==="Paid"&&["not_started","failed"].includes(order.fulfillment_status)){
+    if(b.payment_status==="Paid"&&(["not_started","failed"].includes(order.fulfillment_status)||(order.fulfillment_status==="accepted"&&!order.provider_order_id))){
       if(!env.CSX_API_KEY)return Response.json({success:true,order,warning:"CSxStore API key is missing; fulfillment was not started."});
       if(!env.KRINOX_DELIVERY_SECRET)return Response.json({success:true,order,warning:"Delivery encryption secret is missing; provider order was not submitted."});
       if(!order.provider_service_id)return Response.json({success:true,order,warning:"No provider service ID is stored for this order; it was not submitted."});
