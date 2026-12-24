@@ -136,6 +136,18 @@ $("exportOrdersButton")?.addEventListener("click",()=>{
 });
 
 setInterval(()=>{if(!$("dashboard").classList.contains("hidden"))loadOrders();},15000);
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginButton").disabled=true;message("Signing in...");try{const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(x){message(x.message||"Login failed.");}finally{$("loginButton").disabled=false;}});
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=$("loginButton"),status=$("loginStatus");
+ button.disabled=true;status.textContent="Signing in...";
+ try{
+  const {error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error)throw error;
+  status.textContent="Login successful. Checking admin access...";
+  if(await checkAdmin()){status.textContent="";await loadOverview();await loadOrders();await loadProductPrices();}
+ }catch(x){
+  status.textContent=x.message||"Login failed.";
+ }finally{button.disabled=false;}
+});
 $("logoutButton").addEventListener("click",async()=>{await client.auth.signOut();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("headerActions")?.classList.add("hidden");message("Signed out.");});
-async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(e){message(e.message||"Unable to verify admin.");}}start();
+async function start(){try{if(await checkAdmin()){await loadOverview();await loadOrders();await loadProductPrices();}}catch(e){$("loginStatus").textContent=e.message||"Unable to verify admin.";}}start();
