@@ -51,6 +51,7 @@ export async function onRequestPatch({ request, env }) {
     let order=rows[0],fulfillment=null;
     if(b.payment_status==="Paid"&&["not_started","failed"].includes(order.fulfillment_status)){
       if(!env.CSX_API_KEY)return Response.json({success:true,order,warning:"CSxStore API key is missing; fulfillment was not started."});
+      if(!env.KRINOX_DELIVERY_SECRET)return Response.json({success:true,order,warning:"Delivery encryption secret is missing; provider order was not submitted."});
       if(!order.provider_service_id)return Response.json({success:true,order,warning:"No provider service ID is stored for this order; it was not submitted."});
       const claim=await fetch(base+"&fulfillment_status=in.(not_started,failed)",{method:"PATCH",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({fulfillment_status:"processing",fulfillment_message:"Submitting to CSxStore.",updated_at:new Date().toISOString()})});
       if(!claim.ok)return Response.json({error:"Payment saved, but fulfillment could not be claimed.",details:await claim.text()},{status:502});
