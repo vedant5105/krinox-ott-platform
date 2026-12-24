@@ -49,7 +49,7 @@ async function refreshTrackedOrder(){
  try{
   const current=await fetchOrder(trackingCredentials);
   if(lastOrder)announceChange(lastOrder,current);
-  lastOrder=current;$('orderResult').innerHTML=resultCard(current);$('orderResult').classList.remove('hidden');
+  lastOrder=current;$('orderResult').innerHTML=resultCard(current);$('orderResult').classList.remove('hidden');if($('liveStatus'))$('liveStatus').textContent='Live updates active · Checked '+new Date().toLocaleTimeString();
  }catch(err){$('trackMessage').textContent='Live refresh paused: '+(err.message||'Please check again.');}
  finally{checking=false;}
 }
@@ -67,6 +67,7 @@ $('trackForm').addEventListener('submit',async e=>{
  }catch(err){trackingCredentials=null;lastOrder=null;msg.textContent=err.message||'Tracking is temporarily unavailable.';}
  finally{btn.disabled=false;btn.innerHTML='Check order status <b>→</b>';}
 });
+$('enableOrderNotifications').addEventListener('click',async()=>{if(!('Notification' in window)){$('liveStatus').textContent='Browser notifications are not supported here.';return;}const permission=await Notification.requestPermission();$('liveStatus').textContent=permission==='granted'?'Browser notifications enabled. Keep this page open for alerts.':'Notifications not enabled; on-page live updates remain active.';});
 $('mobileMenu').addEventListener('click',()=>document.querySelector('nav').classList.toggle('nav-open'));
 const orderParam=new URLSearchParams(location.search).get('order');if(orderParam)$('orderNumber').value=orderParam;$('year').textContent=new Date().getFullYear();
 </script></body></html>
