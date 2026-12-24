@@ -62,11 +62,18 @@ export async function onRequestPatch({ request, env }) {
         try{
           const pr=await fetch("https://api.cssx.store/api/v1/order",{method:"POST",headers:{"X-API-Key":env.CSX_API_KEY,"Content-Type":"application/json","Idempotency-Key":key},body:JSON.stringify({service_id:String(order.provider_service_id),quantity:Number(order.quantity),external_order_id:key,...(order.activation_email_required?{activation_email:order.customer_email}:{})})});
           data=await pr.json();
-          if(!pr.ok||data.success!==true)fulfillment={status:data.pending_approval===true?"pending_approval":"failed",message:data.pending_approval===true?"Provider requires approval before processing.":"CSxStore did not accept the order. Check provider status before retrying."};
-          else {
-            const providerId=String(data.order_id||data.internal_order_id||"");
-            fulfillment={status:data.status==="pending_activation"?"pending_activation":"accepted",message:data.status==="pending_activation"?"CSxStore is activating the order.":"CSxStore accepted the order.",provider_order_id:providerId,provider_status:String(data.status||"processing")};
-            if(Array.isArray(data.products)&&data.products.length){fulfillment.delivery=await encryptDelivery(data.products,env);fulfillment.status="delivered";fulfillment.message="CSxStore delivered the order items.";}
+          if(data.pending_approval===true){
+            fulfillment={status:"pending_approval",message:"CSxStore requires approval"+(data.approval_id?" (approval ID: "+String(data.approval_id)+")":"")+". No customer delivery is available yet."};
+          } else if(!pr.ok||data.success!==true){
+            fulfillment={status:"failed",message:"CSxStore rejected the request (HTTP "+pr.status+"): "+String(data.error||data.message||"No provider error details returned. Check CSxStore before retrying.")};
+          } else {
+            const providerId=String(data.order_id||"").trim();
+            if(!providerId){
+              fulfillment={status:"failed",message:"CSxStore returned success without an order_id. Acceptance is unverified; check CSxStore order history before retrying."};
+            } else {
+              fulfillment={status:data.status==="pending_activation"?"pending_activation":"accepted",message:data.status==="pending_activation"?"CSxStore queued the activation order.":"CSxStore returned provider order ID "+providerId+".",provider_order_id:providerId,provider_status:String(data.status||"processing")};
+              if(Array.isArray(data.products)&&data.products.length){fulfillment.delivery=await encryptDelivery(data.products,env);fulfillment.status="delivered";fulfillment.message="CSxStore delivered the order items.";}
+            }
           }
         }catch{fulfillment={status:"failed",message:"Provider response unavailable. A retry uses the same idempotency key."};}
         const fields={fulfillment_status:fulfillment.status,fulfillment_message:fulfillment.message,updated_at:new Date().toISOString()};
