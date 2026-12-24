@@ -128,8 +128,7 @@ $("exportOrdersButton")?.addEventListener("click",()=>{
  if(!cachedOrders.length){$("ordersStatus").textContent="There are no loaded orders to export.";return;}
  const columns=["order_number","created_at","customer_name","customer_email","customer_whatsapp","product_name","quantity","total_amount","payment_method","transaction_id","payment_status","order_status"];
  const quote=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- const csv=[columns.join(","),...cachedOrders.map(o=>columns.map(k=>quote(o[k])).join(","))].join("\r
-");
+ const csv=[columns.join(","),...cachedOrders.map(o=>columns.map(k=>quote(o[k])).join(","))].join("\\r\\n");
  const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="krinox-orders-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
  $("ordersStatus").textContent="Exported "+cachedOrders.length+" orders to CSV.";
