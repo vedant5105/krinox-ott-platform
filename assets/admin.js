@@ -82,8 +82,12 @@ async function loadOrders(){
   const active=all.filter(o=>!["Completed","Cancelled"].includes(o.order_status));
   const archived=all.filter(o=>["Completed","Cancelled"].includes(o.order_status));
   const incoming=all.filter(o=>!knownOrderIds.has(String(o.id))&&!["Completed","Cancelled"].includes(o.order_status));
-  if(!firstOrdersLoad&&incoming.length){$("newOrderBadge").classList.remove("hidden");}
-  knownOrderIds=new Set(all.map(o=>String(o.id)));firstOrdersLoad=false;
+  const changed=all.filter(o=>knownOrderStates.has(String(o.id))&&knownOrderStates.get(String(o.id))!==o.payment_status+"|"+o.order_status);
+  if(!firstOrdersLoad&&incoming.length){$("newOrderBadge").classList.remove("hidden");adminNotify("New KRIINOX order",incoming.length===1?(incoming[0].order_number||"A new order")+" received":incoming.length+" new orders received");}
+  else if(!firstOrdersLoad&&changed.length){const o=changed[0];adminNotify("Order updated",(o.order_number||"Order")+" · "+o.payment_status+" / "+o.order_status);}
+  knownOrderIds=new Set(all.map(o=>String(o.id)));
+  knownOrderStates=new Map(all.map(o=>[String(o.id),o.payment_status+"|"+o.order_status]));
+  firstOrdersLoad=false;
   renderOrderTabs(active.length,archived.length);
   const visible=orderView==="new"?active:archived;
   status.textContent=visible.length?(orderView==="new"?"Showing active/new orders.":"Showing archived completed and cancelled orders."):(orderView==="new"?"No new or processing orders.":"No completed or cancelled orders yet.");
