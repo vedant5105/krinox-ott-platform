@@ -128,7 +128,20 @@ input{
  .grid{grid-template-columns:1fr}
  .value{font-size:26px}
 }
-\n/* Mobile-only admin canvas */\nhtml{background:#05060b}\nbody{width:100%;max-width:480px;min-height:100vh;margin:0 auto;padding:14px;border-left:1px solid #242334;border-right:1px solid #242334}\n.wrap{width:100%;max-width:none}\nheader{align-items:flex-start}\n.grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n.panel{width:100%;max-width:none;margin:28px auto;padding:19px}\n.order-controls{display:grid;grid-template-columns:1fr}\n.order-controls select,.order-controls button{width:100%;min-width:0;min-height:44px}\n.settings-row{display:grid;grid-template-columns:minmax(0,1fr) auto}\n.settings-row input{width:100%;min-width:0}\n@media(max-width:360px){.grid{grid-template-columns:1fr}}\n</style>
+
+/* Mobile-only admin canvas */
+html{background:#05060b}
+body{width:100%;max-width:480px;min-height:100vh;margin:0 auto;padding:14px;border-left:1px solid #242334;border-right:1px solid #242334}
+.wrap{width:100%;max-width:none}
+header{align-items:flex-start}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.panel{width:100%;max-width:none;margin:28px auto;padding:19px}
+.order-controls{display:grid;grid-template-columns:1fr}
+.order-controls select,.order-controls button{width:100%;min-width:0;min-height:44px}
+.settings-row{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.settings-row input{width:100%;min-width:0}
+@media(max-width:360px){.grid{grid-template-columns:1fr}}
+</style>
 </head>
 
 <body>
@@ -138,7 +151,8 @@ input{
   <div class="brand">KRIINOX<span>.</span> ADMIN</div>
 
   <div class="actions hidden" id="headerActions">
-    <span id="newOrderBadge" class="new-order-badge hidden">NEW ORDER</span>\n    <button class="secondary" id="enableAdminNotifications" type="button">Enable alerts</button>
+    <span id="newOrderBadge" class="new-order-badge hidden">NEW ORDER</span>
+    <button class="secondary" id="enableAdminNotifications" type="button">Enable alerts</button>
     <button class="secondary" id="refreshButton" type="button">
       ↻ Refresh
     </button>
